@@ -10,7 +10,7 @@ agente de IA que orquestra, via protocolo MCP (Model Context Protocol), um
 pipeline real de inversão sísmica pós-stack.
 
 O diferencial do projeto não é o algoritmo de inversão em si (já dominado
-pelo autor via PyLops, reaproveitado dos projetos Andromeda/DART), e sim a
+pelo autor via PyLops, reaproveitado dos projetos), e sim a
 demonstração de um padrão agêntico aplicado a um fluxo de trabalho científico
 real: um usuário pede, em linguagem natural, para o agente executar uma
 sequência de etapas de processamento geofísico sobre dados já importados na
@@ -137,8 +137,7 @@ Camadas:
     - Pode ser consumido tanto pelo app web quanto por clients MCP
       externos (modo "standalone aberto" — ver seção 9).
 
-[3] Motor de processamento geofísico (Python, reaproveitando PyLops e
-    código do Andromeda/DART)
+[3] Motor de processamento geofísico
     - Execução da inversão como job assíncrono (worker separado do
       request/response do MCP).
 
@@ -207,7 +206,7 @@ Requisitos não-funcionais:
 - RNF-04: Acesso às tools do servidor MCP deve ser escopado por sessão
   (isolamento entre sessões/usuários).
 - RNF-05: Código de inversão deve reaproveitar bibliotecas/módulos já
-  validados pelo autor (PyLops, utilitários do Andromeda/DART) em vez de
+  validados pelo autor (PyLops) em vez de
   reimplementação do zero.
 
 
