@@ -12,6 +12,10 @@ Project-wide rules are in @CLAUDE.md. Use cases and requirements (especially UC-
 - vitest for unit/component tests, Cypress for end-to-end tests
 - TODO: UI component library and map/chart library are not decided
 
+## Design system
+
+Read `/DESIGN.md` before any UI work. Use only the semantic tokens in `src/assets/styles/tokens.css`; no hard-coded colors, sizes or durations in components.
+
 ## Folder structure (`frontend/`)
 
 - `src/api/` - the only place that calls the backend

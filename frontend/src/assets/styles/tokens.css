@@ -1,0 +1,146 @@
+/*
+ * Reflex design tokens. Usage rules live in /DESIGN.md.
+ * Two tiers: --palette-* holds raw values; everything else is semantic.
+ * Components use semantic tokens only.
+ * Theme follows the OS; force it with <html data-theme="light|dark">.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------- Base palette ---------- */
+  --palette-white: #ffffff;
+  --palette-slate-50: #f3f6f7;
+  --palette-slate-100: #e8edf0;
+  --palette-slate-200: #d6dee3;
+  --palette-slate-300: #b9c5cd;
+  --palette-slate-400: #93a4af;
+  --palette-slate-500: #637783;
+  --palette-slate-600: #4a5e6b;
+  --palette-slate-700: #354955;
+  --palette-slate-800: #223440;
+  --palette-slate-900: #182833;
+  --palette-slate-950: #111e27;
+
+  --palette-petrol-100: #d8eef4;
+  --palette-petrol-300: #6fc3d9;
+  --palette-petrol-600: #0f6a84;
+  --palette-petrol-700: #0b5268;
+  --palette-petrol-900: #12394a;
+
+  --palette-crimson-300: #ff8f84;
+  --palette-crimson-600: #c0332b;
+  --palette-moss-300: #7fcb93;
+  --palette-moss-700: #2c6b3f;
+  --palette-ochre-300: #e9b24a;
+  --palette-ochre-700: #855200;
+  --palette-cobalt-300: #82aef2;
+  --palette-cobalt-600: #2456a6;
+  --palette-plum-300: #e68ab8;
+  --palette-plum-600: #a6306b;
+  --palette-violet-300: #b59cf0;
+  --palette-violet-600: #6a46a8;
+
+  /* ---------- Surfaces and text ---------- */
+  --color-bg: light-dark(var(--palette-slate-50), var(--palette-slate-950));
+  --color-surface: light-dark(var(--palette-white), var(--palette-slate-900));
+  --color-surface-sunken: light-dark(var(--palette-slate-100), var(--palette-slate-800));
+  --color-border: light-dark(var(--palette-slate-200), var(--palette-slate-700));
+  --color-border-control: light-dark(var(--palette-slate-500), var(--palette-slate-500));
+  --color-text: light-dark(var(--palette-slate-900), var(--palette-slate-100));
+  --color-text-muted: light-dark(var(--palette-slate-600), var(--palette-slate-300));
+
+  /* ---------- Actions and focus ---------- */
+  --color-action: light-dark(var(--palette-petrol-600), var(--palette-petrol-300));
+  --color-action-hover: light-dark(var(--palette-petrol-700), var(--palette-petrol-100));
+  --color-on-action: light-dark(var(--palette-white), var(--palette-slate-950));
+  --color-selected: light-dark(var(--palette-petrol-100), var(--palette-petrol-900));
+  --color-focus: light-dark(var(--palette-petrol-600), var(--palette-petrol-300));
+
+  /* ---------- Status (always paired with text or an icon) ---------- */
+  --color-success: light-dark(var(--palette-moss-700), var(--palette-moss-300));
+  --color-warning: light-dark(var(--palette-ochre-700), var(--palette-ochre-300));
+  --color-danger: light-dark(var(--palette-crimson-600), var(--palette-crimson-300));
+
+  /* ---------- Plot data ---------- */
+  --color-seismic: light-dark(var(--palette-slate-950), var(--palette-slate-100));
+  --color-synthetic: light-dark(var(--palette-crimson-600), var(--palette-crimson-300));
+  --color-residual: light-dark(var(--palette-violet-600), var(--palette-violet-300));
+  --color-wavelet: light-dark(var(--palette-petrol-600), var(--palette-petrol-300));
+  --color-log-gamma: light-dark(var(--palette-moss-700), var(--palette-moss-300));
+  --color-log-sonic: light-dark(var(--palette-cobalt-600), var(--palette-cobalt-300));
+  --color-log-density: light-dark(var(--palette-plum-600), var(--palette-plum-300));
+  --color-log-impedance: light-dark(var(--palette-violet-600), var(--palette-violet-300));
+  --color-track-grid: light-dark(var(--palette-slate-100), var(--palette-slate-800));
+  --color-track-grid-major: light-dark(var(--palette-slate-300), var(--palette-slate-700));
+
+  /* Diverging amplitude colormap (colorblind-safe blue to red). Same in both themes. */
+  --colormap-amplitude-neg-2: #2166ac;
+  --colormap-amplitude-neg-1: #92c5de;
+  --colormap-amplitude-zero: #f7f7f7;
+  --colormap-amplitude-pos-1: #f4a582;
+  --colormap-amplitude-pos-2: #b2182b;
+
+  /* ---------- Typography ---------- */
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --font-width-normal: 100%;
+  --font-width-track: 75%; /* track headers and axis labels */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5625rem;
+  --font-size-2xl: 1.9375rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-strong: 650;
+  --line-height-tight: 1.2;
+  --line-height-body: 1.5;
+
+  /* ---------- Space (4px grid) ---------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* ---------- Shape and elevation ---------- */
+  --radius-plot: 2px;
+  --radius-control: 5px;
+  --radius-overlay: 10px;
+  --border-width: 1px;
+  --focus-ring-width: 2px;
+  --shadow-overlay: 0 12px 32px rgb(17 30 39 / 24%);
+
+  /* ---------- Motion ---------- */
+  --duration-fast: 100ms;
+  --duration-medium: 200ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------- Layout ---------- */
+  --size-header: 3rem;
+  --size-control: 2rem;
+  --size-agent-panel: 22.5rem;
+  --size-track-min: 7.5rem;
+
+  --z-header: 10;
+  --z-overlay: 100;
+  --z-toast: 200;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+  }
+}
