@@ -28,7 +28,7 @@ Project-wide rules are in @CLAUDE.md. Use cases and requirements (especially UC-
 - `src/tests/` - vitest tests
 - `src/App.vue`, `src/main.ts`
 - `cypress/` - e2e tests and `cypress.config.ts`
-- `public/`, `index.html`, `vite.config.js`, `.dockerignore`
+- `public/`, `index.html`, `vite.config.ts`, `Dockerfile`, `.dockerignore`
 
 ## What this app must show
 
@@ -39,14 +39,19 @@ Project-wide rules are in @CLAUDE.md. Use cases and requirements (especially UC-
 
 ## Commands
 
-TODO: confirm script names against `package.json` once it exists. Do not invent scripts.
+Package manager is `npm` (Node 24). Run from `frontend/`:
 
-- `npm run build` - production build
-- `npm run typecheck` - type check
-- `npm run lint` - ESLint
-- `npm run test` - vitest (unit/component)
-- Cypress e2e: TODO define the script
-- `npm run dev` is allowed for manual checks; prefer tests as the main proof that a change works
+- `npm run dev` - Vite dev server (port 5173)
+- `npm run build` - type check + production build
+- `npm run type-check` - type check
+- `npm run lint` - oxlint + ESLint (both auto-fix)
+- `npm run test:unit` - vitest (unit/component)
+- `npm run test:e2e` - Cypress e2e against a preview build
+- Prefer tests as the main proof that a change works; `npm run dev` is fine for manual checks
+
+## Backend calls
+
+The browser always calls `/api/...`. The Vite dev server proxies `/api` to the backend and strips the prefix (`/api/health` -> `/health`). Target comes from `VITE_API_PROXY_TARGET` (`http://backend:8000` in Docker Compose, `http://localhost:8000` otherwise). No CORS setup is needed in dev.
 
 ## Development process
 
@@ -59,7 +64,7 @@ TODO: confirm script names against `package.json` once it exists. Do not invent 
 - All code changes need tests; they must pass before any commit
 - Run the unit suite and lint/typecheck before every commit
 - Never increase a timeout to make a test pass. The app must react immediately to state changes
-- Use the constant `NORMAL_TIMEOUT = 100` (ms) for normal UI operations. TODO: create it in `src/constants/`
+- Use the constant `NORMAL_TIMEOUT = 100` (ms) from `src/constants/timeouts.ts` for normal UI operations
 - No arbitrary waits (`cy.wait(ms)`); wait on aliases, assertions or network intercepts instead
 - Mock the backend in component tests; use `cy.intercept` in e2e unless a test explicitly needs the real API
 

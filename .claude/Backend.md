@@ -38,11 +38,13 @@ TODO: define where the MCP server and the inversion worker live, and where SEG-Y
 
 ## Commands
 
-TODO: confirm once the project is scaffolded (package manager and Python version are not decided).
+Package manager is `uv`, Python 3.14. Run from `backend/`:
 
-- Run: `uvicorn app.main:app --reload`
-- Test: `pytest -v`
-- Lint and types: `ruff check . && mypy .`
+- Install: `uv sync`
+- Run: `uv run uvicorn app.main:app --reload`
+- Test: `uv run pytest -v`
+- Lint and types: `uv run ruff check . && uv run mypy .`
+- Whole stack in dev: `docker compose up --build` from the repo root
 
 ## Code rules
 

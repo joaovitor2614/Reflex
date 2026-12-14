@@ -15,6 +15,7 @@ Domain-specific guides (read the one that matches your task):
 - `backend/` - FastAPI app, PostgreSQL via SQLAlchemy
 - MCP server - standalone, reusable artifact. TODO: decide location (inside `backend/` or its own package)
 - Inversion worker - async jobs, separate from the request/response cycle. TODO: decide job runner
+- `docker-compose.yml` - dev environment (`docker compose up --build`); frontend and backend share the Compose default network, the Vite proxy reaches the API at `http://backend:8000`
 - `docs/` - specs and decisions
 
 ## Language
