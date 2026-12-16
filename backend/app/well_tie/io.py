@@ -8,7 +8,7 @@ import numpy as np
 import segyio
 
 from app.core.exceptions import InvalidInputError
-from app.well_tie.types import Array, Checkshot
+from app.well_tie.config import Array, Checkshot
 
 FEET_PER_METRE = 3.28084
 CHECKSHOT_COLUMNS = ["MD_M", "TWT_MS"]

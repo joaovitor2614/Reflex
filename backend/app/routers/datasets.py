@@ -5,7 +5,8 @@ from app.core.exceptions import ConflictError
 from app.repositories.datasets import MAX_CHECKSHOT_BYTES, DatasetRepository
 from app.routers.deps import get_repository
 from app.schemas.datasets import CheckshotCreated, LlmStatus, Wavelet, WellDetail, WellSummary
-from app.settings.config import Settings, get_settings
+from app.settings.config import Settings
+from app.settings.loader import get_settings
 from app.well_tie import wavelets
 
 router = APIRouter(tags=["datasets"])

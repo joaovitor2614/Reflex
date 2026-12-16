@@ -2,11 +2,12 @@ from collections.abc import Callable
 
 from fastapi import Depends, Request
 
-from app.agent.graph import Chat
+from app.agent.config import Chat
 from app.agent.llm import make_chat_model
 from app.repositories.datasets import DatasetRepository
 from app.services.runs import RunService
-from app.settings.config import Settings, get_settings
+from app.settings.config import Settings
+from app.settings.loader import get_settings
 
 
 def get_repository(settings: Settings = Depends(get_settings)) -> DatasetRepository:

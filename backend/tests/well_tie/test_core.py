@@ -8,7 +8,7 @@ from app.core.exceptions import InvalidInputError
 from app.repositories.datasets import DatasetRepository
 from app.well_tie import adjust, io, model
 from app.well_tie.baseline import run_baseline
-from app.well_tie.types import Checkshot, TieInputs, TieState
+from app.well_tie.config import Checkshot, Limits, TieInputs, TieState
 
 HEADER = "MD_M TWT_MS\n"
 
@@ -50,7 +50,7 @@ def test_baseline_improves_the_tie(inputs: TieInputs, data_dir: Path) -> None:
 
 
 def test_guardrails_reject_large_changes(inputs: TieInputs) -> None:
-    limits = adjust.Limits()
+    limits = Limits()
     far = adjust.shift_bulk(TieState(), 150)
     start, end = model.window_limits(inputs)
     stretched = adjust.add_tie_point(inputs, TieState(), (start + end) / 2, 90)

@@ -7,7 +7,7 @@ import lasio
 
 from app.core.exceptions import InvalidInputError, NotFoundError
 from app.well_tie import io, tdr, wavelets
-from app.well_tie.types import Array, Checkshot, TieInputs
+from app.well_tie.config import Array, Checkshot, TieInputs
 
 MAX_CHECKSHOT_BYTES = 100_000
 

@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.repositories.datasets import DatasetRepository
-from app.well_tie.types import TieInputs
+from app.well_tie.config import TieInputs
 from scripts.make_synthetic import generate
 
 

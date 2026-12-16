@@ -1,7 +1,7 @@
 /** Builds wellioviz templates. Every track shares the same vertical two-way time axis. */
 import { scaleLinear } from 'd3'
 
-import { AXIS_WIDTH, PLOT_HEIGHT, WIGGLE_GAIN, WIGGLE_TRACES } from '@/constants/plot'
+import { AXIS_WIDTH, TRACK_MARGIN, WIGGLE_GAIN, WIGGLE_TRACES } from '@/constants/plot'
 import type { TieView } from '@/typings/tie'
 
 export type Row = Record<string, number>
@@ -20,11 +20,14 @@ export interface Fill {
 export interface Track {
   id: string
   title: string
-  width: number
+  /** Share of the plot width, relative to the other tracks. */
+  weight: number
   data: Row[]
   curves: Curve[]
   fills: Fill[]
   domain: [number, number]
+  /** Scale ends shown in the header. Null where the scale has no unit (wiggles). */
+  limits: [number, number] | null
 }
 
 const TIME = 'TWT'
@@ -40,20 +43,24 @@ function extent(values: number[]): [number, number] {
   const low = Math.min(...values)
   const high = Math.max(...values)
   const pad = (high - low) * 0.05 || 1
-  return [low - pad, high + pad]
+  return scaleLinear()
+    .domain([low - pad, high + pad])
+    .nice()
+    .domain() as [number, number]
 }
 
 function lineTrack(
   id: string,
   title: string,
-  width: number,
+  weight: number,
   times: number[],
   series: { name: string; color: string; values: number[] }[],
 ): Track {
+  const domain = extent(series.flatMap((s) => s.values))
   return {
     id,
     title,
-    width,
+    weight,
     data: times.map((time, row) => {
       const entry: Row = { [TIME]: time }
       for (const s of series) entry[s.name] = s.values[row]!
@@ -61,7 +68,8 @@ function lineTrack(
     }),
     curves: series.map(({ name, color }) => ({ name, color })),
     fills: [],
-    domain: extent(series.flatMap((s) => s.values)),
+    domain,
+    limits: domain,
   }
 }
 
@@ -69,7 +77,7 @@ function lineTrack(
 export function wiggleTrack(
   id: string,
   title: string,
-  width: number,
+  weight: number,
   times: number[],
   amplitude: number[],
   color: string,
@@ -81,7 +89,7 @@ export function wiggleTrack(
   return {
     id,
     title,
-    width,
+    weight,
     data: times.map((time, row) => {
       const entry: Row = { [TIME]: time }
       for (const k of traces) {
@@ -98,6 +106,7 @@ export function wiggleTrack(
     ]),
     fills: fill ? traces.map((k) => ({ from: `lobe${k}`, to: `base${k}`, color })) : [],
     domain: [-1, WIGGLE_TRACES],
+    limits: null,
   }
 }
 
@@ -139,9 +148,13 @@ export function buildTracks(view: TieView, initial: TieView): Track[] {
 }
 
 /** The template `wellioviz.curveBox` expects. */
-export function toTemplate(track: Track, elementId: string, showAxis: boolean): unknown[] {
-  const left = showAxis ? AXIS_WIDTH : 2
-  const width = track.width + (showAxis ? AXIS_WIDTH : 0)
+export function toTemplate(
+  track: Track,
+  elementId: string,
+  showAxis: boolean,
+  { width, height }: { width: number; height: number },
+): unknown[] {
+  const margin = { ...TRACK_MARGIN, left: showAxis ? AXIS_WIDTH : TRACK_MARGIN.left }
   const names = track.curves.map((c) => c.name)
   return [
     {
@@ -150,8 +163,8 @@ export function toTemplate(track: Track, elementId: string, showAxis: boolean): 
         show_title: 'no',
         title: { text: '' },
         width,
-        height: PLOT_HEIGHT,
-        margin: { top: 8, right: 4, bottom: 8, left },
+        height,
+        margin,
         // 'no' makes wellioviz 0.0.34 throw after drawing, so its header is drawn and hidden.
         header_sep_svg_or_not: 'yes',
         svg_header_height: '0',
@@ -176,7 +189,9 @@ export function toTemplate(track: Track, elementId: string, showAxis: boolean): 
               min_depth: 'autocalculate',
               max_depth: 'autocalculate',
               scale_linear_log_or_yours: {
-                yours: scaleLinear().domain(track.domain).range([left, width - 4]),
+                yours: scaleLinear()
+                  .domain(track.domain)
+                  .range([margin.left, width - margin.right]),
               },
               fill: track.fills.map((f) => ({
                 fill: 'yes',

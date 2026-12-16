@@ -1,4 +1,4 @@
-# Reflex
+![Reflex - an AI agent that ties wells to seismic data](frontend/src/assets/logo/reflex-a-tied-head-banner.svg)
 
 Agente de IA, com LLM local, que amarra um poço à sísmica e mostra cada passo no navegador.
 

@@ -1,9 +1,10 @@
 from typing import Any
 
+from app.agent.config import Config, Event
 from app.agent.graph import run_agent
-from app.agent.session import Config, Event, TieSession
+from app.agent.session import TieSession
 from app.well_tie import adjust, model
-from app.well_tie.types import TieInputs, TieState
+from app.well_tie.config import Limits, TieInputs, TieState
 from tests.conftest import FakeChat
 
 
@@ -18,7 +19,7 @@ def run(
 
 def best_shift(inputs: TieInputs) -> float:
     evaluation = model.evaluate(inputs, TieState())
-    return adjust.suggest_bulk_shift(inputs, evaluation, TieState(), adjust.Limits())[0]
+    return adjust.suggest_bulk_shift(inputs, evaluation, TieState(), Limits())[0]
 
 
 def statuses(events: list[Event]) -> list[str]:

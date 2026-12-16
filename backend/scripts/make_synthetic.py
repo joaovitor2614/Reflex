@@ -11,9 +11,9 @@ import lasio
 import numpy as np
 import segyio
 
-from app.settings.config import get_settings
+from app.settings.loader import get_settings
+from app.well_tie.config import Array
 from app.well_tie.io import format_checkshot
-from app.well_tie.types import Array
 from app.well_tie.wavelets import make_wavelet
 
 SEED = 7

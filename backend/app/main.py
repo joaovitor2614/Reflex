@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from app.core.exceptions import ReflexError
 from app.routers import datasets, health, runs
 from app.services.runs import RunService
-from app.settings.config import get_settings
+from app.settings.loader import get_settings
 
 
 async def reflex_error_handler(_: Request, error: Exception) -> JSONResponse:

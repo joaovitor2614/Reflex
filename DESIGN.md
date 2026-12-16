@@ -15,7 +15,7 @@ The interface has one job: let a person check the agent's work.
 
 1. **The plot is the product.** Data gets the space and the color; the surrounding UI stays quiet.
 2. **One time axis.** Every track in a tie view shares the same vertical two-way time axis, running downward.
-3. **Show the decision.** Each agent step says what changed, the metrics before and after, and whether it was kept.
+3. **Show the decision.** Each agent step says what changed and whether it was kept. Opening it shows why, and the metrics before and after.
 4. **Never correlation alone.** Correlation is always shown with lag, phase and velocity change.
 5. **Color is never the only signal.** Pair it with a label, a fill or a line style.
 
@@ -83,7 +83,7 @@ Numbers use tabular figures. Always show units (ms, m, m/s, degrees). Sentence c
 +--------------------------------------------------------------+
 ```
 
-Left aligned. Numeric columns right aligned. The tracks take all remaining width.
+Left aligned. Numeric columns right aligned. From 1200px the view fills the window and the tracks take all remaining width and height.
 
 ## Components
 
@@ -93,10 +93,11 @@ Implemented so far: controls (`TieControls`), tracks (`LogTrack`), agent steps (
 |---|---|---|
 | Button | primary, secondary, quiet; loading | One primary per view. Label says the action: "Run tie" |
 | Field | text, number, select, file; error | Visible label, unit beside the value, error says how to fix |
-| File upload | idle, dragging, uploading, rejected | Lists accepted formats (LAS, SEG-Y) |
+| File upload | idle, rejected | Icon button beside the field it fills; tooltip and accessible name list the accepted format |
+| Download | | Icon plus the file's name and format |
 | Metric | value, change from previous | Always with unit; change shows a sign, not just color |
-| Track | log, seismic, synthetic, wavelet, TDR | Header with name, unit and range; shared time axis |
-| Agent step | running, kept, reverted, blocked by limit, needs input | Ordered list (it is a real sequence); expands to tool arguments and metrics |
+| Track | log, seismic, synthetic, wavelet, TDR | Header with name, unit and scale ends (none for wiggles); frame marks the limits; shared time axis |
+| Agent step | running, kept, reverted, blocked by limit, needs input | Ordered list (it is a real sequence); collapsed to title and status; expands to reason and metrics |
 | Banner | info, warning, error | Text plus icon; no auto-dismiss for errors |
 | Empty state | | Says what to do next: "Upload a well log to start" |
 

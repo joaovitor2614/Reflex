@@ -9,7 +9,7 @@ Project-wide rules are in @CLAUDE.md. Requirements are in @docs/ESPECIFICACAO_Ag
 - `app/agent/` - LangGraph loop (`graph.py`), judge and limits (`session.py`), tools, LLM client
 - `app/routers/`, `app/services/`, `app/schemas/`
 - `app/repositories/` - file access under `DATA_DIR` (no database yet)
-- `app/core/exceptions/`, `app/settings/config.py`
+- `app/core/exceptions/`, `app/settings/` (`config.py` types, `loader.py` reads the environment)
 - `scripts/` - `make_synthetic.py`, `baseline.py`
 - `data/` - generated dataset, not committed
 - `tests/` - mirrors `app/`; `conftest.py` has the dataset fixture and `FakeChat`
@@ -35,11 +35,12 @@ Package manager is `uv`, Python 3.14. Run from `backend/`:
 
 ## Code rules
 
+- Types (`Protocol`, `TypedDict`, type aliases, data classes, Pydantic models outside `app/schemas/`) go in the package's `config.py`, never in the file with the implementation
 - Type annotations required (`mypy --strict`); no `Any` without a justification comment
 - No `print()` in application code; use `loguru` (scripts may print)
 - Raise the exceptions in `app/core/exceptions`; their message is shown to the user
 - A tie runs in a background thread, never inside a request handler
-- A new tool needs: schema in `agent/tools.py`, execution in `agent/session.py`, a test with `FakeChat`
+- A new tool needs: arguments in `agent/config.py`, entry in `agent/tools.py`, execution in `agent/session.py`, a test with `FakeChat`
 
 ## Security
 

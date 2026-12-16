@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from app.well_tie.types import Array, Evaluation, Metrics, TieInputs, TieState
+from app.well_tie.config import Array, Evaluation, Metrics, TieInputs, TieState
 from app.well_tie.wavelets import rotate_phase
 
 WINDOW_MARGIN_MS = 100.0

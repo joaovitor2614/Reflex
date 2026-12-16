@@ -8,7 +8,7 @@ import numpy as np
 
 from app.core.exceptions import NotFoundError
 from app.well_tie import io, tdr
-from app.well_tie.types import Evaluation, TieInputs
+from app.well_tie.config import Evaluation, TieInputs
 
 CHECKSHOT_EVERY = 40  # samples, 20 m at the synthetic sampling
 

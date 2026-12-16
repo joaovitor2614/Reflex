@@ -1,3 +1,5 @@
+"""Types of the scientific core."""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -50,3 +52,15 @@ class Evaluation:
     synthetic: Array
     ai: Array
     metrics: Metrics
+
+
+@dataclass(frozen=True)
+class Limits:
+    max_shift_ms: float = 100.0
+    max_velocity_change_pct: float = 10.0
+
+
+@dataclass(frozen=True)
+class WaveletSpec:
+    id: str
+    name: str

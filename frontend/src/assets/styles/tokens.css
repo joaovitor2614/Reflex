@@ -121,9 +121,9 @@
 
   /* ---------- Layout ---------- */
   --size-header: 3rem;
-  --size-control: 2rem;
+  --size-control: 2.5rem;
   --size-agent-panel: 22.5rem;
-  --size-track-min: 7.5rem;
+  --size-plot-min: 32rem;
 
   --z-header: 10;
   --z-overlay: 100;

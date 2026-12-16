@@ -10,11 +10,17 @@ Project-wide rules are in @CLAUDE.md. Use cases are in @docs/ESPECIFICACAO_Agent
 - Vite
 - ESLint (flat config)
 - vitest for unit/component tests, Cypress for end-to-end tests
-- No UI component library. Log plot: `wellioviz` (D3)
+- Components: Vuetify 4, icons from `@mdi/js` (SVG, no CDN). Log plot: `wellioviz` (D3)
 
 ## Design system
 
 Read `/DESIGN.md` before any UI work. Use only the semantic tokens in `src/assets/styles/tokens.css`; no hard-coded colors, sizes or durations in components.
+
+## Vuetify
+
+- Theme colors are read from `tokens.css` (`src/plugins/vuetify.ts`); never write a hex there
+- Global look lives in `src/assets/styles/vuetify.css`; it is unlayered so it beats Vuetify's layers
+- Component tests pass `createReflexVuetify()` in `global.plugins`; browser stubs are in `src/tests/setup.ts`
 
 ## Folder structure (`frontend/`)
 
@@ -46,6 +52,7 @@ Read `/DESIGN.md` before any UI work. Use only the semantic tokens in `src/asset
 - Templates are built in `src/utils/tracks.ts`; `LogTrack.vue` is the only caller of the library
 - Keep `header_sep_svg_or_not: 'yes'`: with `'no'` it throws after drawing
 - Keep hover off: it uses an API removed from D3
+- It draws at the exact size in the template: `LogTrack` measures itself and redraws on resize
 - Its unused `npm` and `browserfy` dependencies are replaced by `vendor/empty-package` through `overrides`
 
 ## Commands
@@ -53,6 +60,7 @@ Read `/DESIGN.md` before any UI work. Use only the semantic tokens in `src/asset
 Package manager is `npm` (Node 24). Run from `frontend/`:
 
 - `npm run dev` - Vite dev server (port 5173)
+- After changing dependencies, Docker needs `docker compose up --build -V` (`-V` drops the old `node_modules` volume)
 - `npm run build` - type check + production build
 - `npm run type-check` - type check
 - `npm run lint` - oxlint + ESLint (both auto-fix)

@@ -3,10 +3,10 @@
 import numpy as np
 
 from app.repositories.datasets import DatasetRepository
-from app.settings.config import get_settings
+from app.settings.loader import get_settings
 from app.well_tie import io, model
 from app.well_tie.baseline import run_baseline
-from app.well_tie.types import Array, TieInputs, TieState
+from app.well_tie.config import Array, TieInputs, TieState
 
 
 def tdr_error_ms(repository: DatasetRepository, well: str, inputs: TieInputs, twt: Array) -> float:

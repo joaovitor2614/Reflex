@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from app.well_tie.types import Array, Checkshot
+from app.well_tie.config import Array, Checkshot
 
 
 def integrate_sonic(md_m: Array, dt_us_m: Array) -> Array:

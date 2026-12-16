@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { mdiChartLine, mdiChartTimelineVariant, mdiFileExcelOutline, mdiWaveform } from '@mdi/js'
 
 import { exportUrl } from '@/api/tie'
+import { METRICS } from '@/constants/metrics'
 import type { Metrics } from '@/typings/tie'
 
 const props = defineProps<{ metrics: Metrics; initial: Metrics; downloadRunId: string | null }>()
@@ -9,29 +11,20 @@ const props = defineProps<{ metrics: Metrics; initial: Metrics; downloadRunId: s
 const signed = (value: number, digits: number) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`
 
 const items = computed(() =>
-  [
-    ['Correlation', 'correlation', 3, ''],
-    ['Lag', 'lag_ms', 0, ' ms'],
-    ['Residual phase', 'phase_deg', 0, '°'],
-    ['Velocity change', 'velocity_change_pct', 1, '%'],
-    ['NRMS', 'nrms', 0, '%'],
-  ].map(([label, key, digits, unit]) => {
-    const name = key as keyof Metrics
-    return {
-      label: label as string,
-      key: name,
-      value: `${props.metrics[name].toFixed(digits as number)}${unit}`,
-      change: `${signed(props.metrics[name] - props.initial[name], digits as number)}${unit}`,
-    }
-  }),
+  METRICS.map(({ key, label, digits, unit }) => ({
+    key,
+    label,
+    value: `${props.metrics[key].toFixed(digits)}${unit}`,
+    change: `${signed(props.metrics[key] - props.initial[key], digits)}${unit}`,
+  })),
 )
 
 const files = [
-  ['checkshot_tied.txt', 'Tied checkshot'],
-  ['logs_tied.las', 'Tied logs (LAS)'],
-  ['seismic_trace.csv', 'Trace (CSV)'],
-  ['seismic_trace.sgy', 'Trace (SEG-Y)'],
-] as const
+  { name: 'checkshot_tied.txt', label: 'Tied checkshot', icon: mdiChartTimelineVariant },
+  { name: 'logs_tied.las', label: 'Tied logs (LAS)', icon: mdiChartLine },
+  { name: 'seismic_trace.csv', label: 'Trace (CSV)', icon: mdiFileExcelOutline },
+  { name: 'seismic_trace.sgy', label: 'Trace (SEG-Y)', icon: mdiWaveform },
+]
 </script>
 
 <template>
@@ -44,9 +37,15 @@ const files = [
       </div>
     </dl>
     <nav v-if="downloadRunId" aria-label="Downloads">
-      <a v-for="[name, label] in files" :key="name" :href="exportUrl(downloadRunId, name)" download>
-        {{ label }}
-      </a>
+      <v-btn
+        v-for="file in files"
+        :key="file.name"
+        :href="exportUrl(downloadRunId, file.name)"
+        :prepend-icon="file.icon"
+        download
+      >
+        {{ file.label }}
+      </v-btn>
     </nav>
   </footer>
 </template>
@@ -89,6 +88,6 @@ dd:not(.change) {
 nav {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 </style>

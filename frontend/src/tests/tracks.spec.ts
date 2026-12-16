@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { WIGGLE_TRACES } from '@/constants/plot'
-import { buildTracks, loggedSamples, timeChange, wiggleTrack } from '@/utils/tracks'
+import { buildTracks, loggedSamples, timeChange, toTemplate, wiggleTrack } from '@/utils/tracks'
 import { view } from '@/tests/fixtures'
 
 describe('log plot tracks', () => {
@@ -34,5 +34,20 @@ describe('log plot tracks', () => {
     expect(timeChange(view, 4)).toBe(4)
     expect(timeChange(view, 14)).toBe(6)
     expect(timeChange(view, 40)).toBe(6)
+  })
+
+  it('draws at the size it is given', () => {
+    const [sonic] = buildTracks(view, view)
+
+    const [template] = toTemplate(sonic!, 'id', false, { width: 320, height: 500 })
+
+    expect(template).toMatchObject({ curve_box: { width: 320, height: 500 } })
+  })
+
+  it('shows rounded scale limits for logs and none for wiggles', () => {
+    const tracks = buildTracks(view, view)
+
+    expect(tracks[0]!.limits).toEqual([394, 412])
+    expect(tracks.find((track) => track.id === 'seismic')!.limits).toBeNull()
   })
 })

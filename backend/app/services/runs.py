@@ -3,28 +3,18 @@
 import threading
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, field
 
 from loguru import logger
 
-from app.agent.graph import Chat, run_agent
-from app.agent.session import Config, Event, TieSession
+from app.agent.config import Chat, Config, Event
+from app.agent.graph import run_agent
+from app.agent.session import TieSession
 from app.core.exceptions import ConflictError, NotFoundError
 from app.repositories.datasets import DatasetRepository
 from app.schemas.runs import RunRequest
+from app.services.config import Run
 
 MAX_KEPT_RUNS = 20
-
-
-@dataclass
-class Run:
-    id: str
-    well_id: str
-    position: tuple[int, int]
-    session: TieSession
-    events: list[Event] = field(default_factory=list)
-    cancel: threading.Event = field(default_factory=threading.Event)
-    done: bool = False
 
 
 class RunService:

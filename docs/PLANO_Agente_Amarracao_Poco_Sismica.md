@@ -1,6 +1,6 @@
 # Plano: agente de amarração poço-sísmica (v1 em uma entrega)
 
-Status: implementado. Pendente apenas a verificação com o LLM real (seção 8, "Agente real").
+Status: implementado. Agente real (`qwen/qwen3.5-9b`, 2026-12-15): TDR RMS de 4,1 a 5,4 ms nos três poços (meta atendida); correlação abaixo do baseline no WELL-01 (0,803 x 0,819) e no WELL-02 (0,777 x 0,812), igual no WELL-03.
 
 ## 1. Objetivo
 

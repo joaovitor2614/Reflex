@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 
 from app.well_tie import model
-from app.well_tie.types import Array, Evaluation, TieInputs
+from app.well_tie.config import Array, Evaluation, TieInputs
 
 
 def _rounded(values: Array, decimals: int) -> list[float | None]:

@@ -3,23 +3,10 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { parseTokens, resolveToken, type Theme } from '@/utils/tokens'
+
 const css = readFileSync(resolve(process.cwd(), 'src/assets/styles/tokens.css'), 'utf8')
-const tokens = new Map(
-  [...css.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map((match) => [match[1]!, match[2]!.trim()]),
-)
-
-type Theme = 'light' | 'dark'
-
-/** Follows var() and light-dark() until a hex value is reached. */
-function resolveToken(name: string, theme: Theme): string {
-  const value = tokens.get(name)
-  if (!value) throw new Error(`Missing token ${name}`)
-
-  const pair = value.match(/^light-dark\(var\((--[\w-]+)\), var\((--[\w-]+)\)\)$/)
-  if (pair) return resolveToken(theme === 'light' ? pair[1]! : pair[2]!, theme)
-
-  return value
-}
+const tokens = parseTokens(css)
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((start) => {
@@ -31,7 +18,7 @@ function luminance(hex: string): number {
 
 function contrast(a: string, b: string, theme: Theme): number {
   const [high, low] = [a, b]
-    .map((name) => luminance(resolveToken(name, theme)))
+    .map((name) => luminance(resolveToken(tokens, name, theme)))
     .sort((x, y) => y - x)
   return (high! + 0.05) / (low! + 0.05)
 }

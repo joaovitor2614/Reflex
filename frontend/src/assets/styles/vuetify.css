@@ -1,0 +1,54 @@
+/* Shapes Vuetify with Reflex tokens. Unlayered, so it wins over Vuetify's cascade layers. */
+:root {
+  --v-font-body: var(--font-sans);
+  --v-font-heading: var(--font-sans);
+}
+
+.v-application {
+  font-family: var(--font-sans);
+}
+
+.v-btn {
+  --v-btn-height: var(--size-control);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.v-btn--variant-outlined {
+  border-color: var(--color-border-control);
+}
+
+.v-field {
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+}
+
+.v-field--variant-outlined .v-field__outline {
+  --v-field-border-opacity: 1;
+  color: var(--color-border-control);
+}
+
+.v-field--variant-outlined.v-field--focused .v-field__outline {
+  color: var(--color-focus);
+}
+
+/* Vuetify dims labels by opacity, which fails text contrast. */
+.v-field .v-field-label {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.v-list-item-title {
+  font-size: var(--font-size-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-application *,
+  .v-overlay * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

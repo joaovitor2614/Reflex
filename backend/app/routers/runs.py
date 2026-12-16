@@ -5,12 +5,13 @@ from collections.abc import AsyncIterator, Callable
 from fastapi import APIRouter, Depends, Header, Response
 from fastapi.responses import StreamingResponse
 
-from app.agent.graph import Chat
+from app.agent.config import Chat
 from app.repositories.datasets import DatasetRepository
 from app.routers.deps import get_chat_factory, get_repository, get_runs
 from app.schemas.runs import RunCreated, RunRequest
+from app.services.config import Run
 from app.services.exports import export_file
-from app.services.runs import Run, RunService
+from app.services.runs import RunService
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 

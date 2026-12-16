@@ -1,22 +1,16 @@
 """Tie adjustments, their limits, and suggestions computed from the data."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import numpy as np
 
 from app.well_tie import model
-from app.well_tie.types import Array, Evaluation, TieInputs, TieState
+from app.well_tie.config import Array, Evaluation, Limits, TieInputs, TieState
 
 MIN_POINT_SPACING_MS = 150.0
 DTW_BAND_SAMPLES = 8
 # A tie point stops having effect this far away from it.
 TAPER_MS = 150.0
-
-
-@dataclass(frozen=True)
-class Limits:
-    max_shift_ms: float = 100.0
-    max_velocity_change_pct: float = 10.0
 
 
 def shift_bulk(state: TieState, shift_ms: float) -> TieState:

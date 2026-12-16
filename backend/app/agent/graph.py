@@ -1,13 +1,12 @@
 """LangGraph loop: ask the model for one action, execute it, repeat until a stop rule."""
 
 import json
-from collections.abc import Callable, Sequence
-from typing import Annotated, Any, Protocol, TypedDict
+from collections.abc import Callable
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, START, StateGraph
-from langgraph.graph.message import add_messages
 
+from app.agent.config import AgentState, Chat
 from app.agent.session import TieSession
 from app.agent.tools import tool_schemas
 from app.agent.view import build_view
@@ -26,14 +25,6 @@ Recommended order:
 Positive lag_ms means the synthetic should move later.
 A change that does not improve the tie is undone automatically, so do not repeat it.
 Limits on velocity change are enforced; a blocked change must be made smaller."""
-
-
-class Chat(Protocol):
-    def bind_tools(self, tools: Sequence[Any]) -> Any: ...  # Any: LangChain runnable
-
-
-class AgentState(TypedDict):
-    messages: Annotated[list[AnyMessage], add_messages]
 
 
 def _opening(session: TieSession) -> str:

@@ -1,20 +1,12 @@
 """Wavelets offered for the convolutional model, centred on time zero."""
 
-from dataclasses import dataclass
-
 import numpy as np
 from scipy.signal import hilbert
 
-from app.well_tie.types import Array
+from app.well_tie.config import Array, WaveletSpec
 
 SAMPLE_MS = 4.0
 HALF_LENGTH_MS = 64.0
-
-
-@dataclass(frozen=True)
-class WaveletSpec:
-    id: str
-    name: str
 
 
 SPECS = (

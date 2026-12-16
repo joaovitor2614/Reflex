@@ -1,13 +1,11 @@
 """Deterministic tie without an LLM: bulk shift, then all DTW points at once."""
 
 from app.well_tie import adjust, model
-from app.well_tie.types import Evaluation, TieInputs, TieState
+from app.well_tie.config import Evaluation, Limits, TieInputs, TieState
 
 
-def run_baseline(
-    inputs: TieInputs, limits: adjust.Limits | None = None
-) -> tuple[TieState, Evaluation]:
-    limits = limits or adjust.Limits()
+def run_baseline(inputs: TieInputs, limits: Limits | None = None) -> tuple[TieState, Evaluation]:
+    limits = limits or Limits()
     state = TieState()
     evaluation = model.evaluate(inputs, state)
 

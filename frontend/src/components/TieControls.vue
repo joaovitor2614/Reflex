@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { mdiUpload } from '@mdi/js'
+
 import { useTieStore } from '@/stores/tie'
 
 const tie = useTieStore()
+const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 async function onFile(event: Event) {
   const input = event.target as HTMLInputElement
@@ -13,47 +17,64 @@ async function onFile(event: Event) {
 
 <template>
   <form class="controls" @submit.prevent="tie.run()">
-    <label>
-      Well
-      <select
-        data-testid="well"
-        :value="tie.selection.well_id"
-        :disabled="tie.state === 'running'"
-        @change="tie.selectWell(($event.target as HTMLSelectElement).value)"
-      >
-        <option v-for="id in tie.wells" :key="id">{{ id }}</option>
-      </select>
-    </label>
-    <label>
-      Sonic (DT)
-      <select v-model="tie.selection.dt_curve" data-testid="dt">
-        <option v-for="name in tie.well?.dt_curves" :key="name">{{ name }}</option>
-      </select>
-    </label>
-    <label>
-      Density (RHOB)
-      <select v-model="tie.selection.rhob_curve" data-testid="rhob">
-        <option v-for="name in tie.well?.rhob_curves" :key="name">{{ name }}</option>
-      </select>
-    </label>
-    <label>
-      Checkshot
-      <select v-model="tie.selection.checkshot_id" data-testid="checkshot">
-        <option v-for="id in tie.well?.checkshots" :key="id">{{ id }}</option>
-      </select>
-    </label>
-    <label class="file">
-      Import checkshot (.txt)
-      <input type="file" accept=".txt" data-testid="checkshot-file" @change="onFile" />
-    </label>
-    <label>
-      Wavelet
-      <select v-model="tie.selection.wavelet_id" data-testid="wavelet">
-        <option v-for="w in tie.wavelets" :key="w.id" :value="w.id">{{ w.name }}</option>
-      </select>
-    </label>
-    <button type="submit" class="primary" :disabled="!tie.ready">Run tie</button>
-    <button type="button" :disabled="tie.state !== 'running'" @click="tie.stop()">Stop</button>
+    <v-select
+      class="field"
+      data-testid="well"
+      label="Well"
+      :items="tie.wells"
+      :model-value="tie.selection.well_id"
+      :disabled="tie.state === 'running'"
+      @update:model-value="tie.selectWell"
+    />
+    <v-select
+      v-model="tie.selection.dt_curve"
+      class="field"
+      data-testid="dt"
+      label="Sonic (DT)"
+      :items="tie.well?.dt_curves ?? []"
+    />
+    <v-select
+      v-model="tie.selection.rhob_curve"
+      class="field"
+      data-testid="rhob"
+      label="Density (RHOB)"
+      :items="tie.well?.rhob_curves ?? []"
+    />
+    <div class="checkshot">
+      <v-select
+        v-model="tie.selection.checkshot_id"
+        class="field"
+        data-testid="checkshot"
+        label="Checkshot"
+        :items="tie.well?.checkshots ?? []"
+      />
+      <v-btn
+        class="upload"
+        aria-label="Import checkshot (.txt)"
+        :icon="mdiUpload"
+        @click="fileInput?.click()"
+      />
+      <v-tooltip activator=".upload" location="bottom" text="Import checkshot (.txt)" />
+      <input
+        ref="fileInput"
+        type="file"
+        accept=".txt"
+        data-testid="checkshot-file"
+        hidden
+        @change="onFile"
+      />
+    </div>
+    <v-select
+      v-model="tie.selection.wavelet_id"
+      class="field"
+      data-testid="wavelet"
+      label="Wavelet"
+      item-title="name"
+      item-value="id"
+      :items="tie.wavelets"
+    />
+    <v-btn type="submit" variant="flat" color="primary" :disabled="!tie.ready">Run tie</v-btn>
+    <v-btn :disabled="tie.state !== 'running'" @click="tie.stop()">Stop</v-btn>
   </form>
 </template>
 
@@ -61,50 +82,26 @@ async function onFile(event: Event) {
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: var(--space-3);
 }
 
-label {
-  display: grid;
+.field {
+  flex: 0 1 11rem;
+  min-width: 9rem;
+}
+
+.checkshot {
+  display: flex;
   gap: var(--space-1);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-muted);
 }
 
-select,
-button,
-input {
+.checkshot .field {
+  width: 11rem;
+}
+
+.upload {
+  width: var(--size-control);
   height: var(--size-control);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-}
-
-.file input {
-  max-width: 13rem;
-  border: 0;
-  background: none;
-}
-
-button {
-  padding: 0 var(--space-4);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-
-button.primary {
-  border-color: var(--color-action);
-  background: var(--color-action);
-  color: var(--color-on-action);
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 </style>

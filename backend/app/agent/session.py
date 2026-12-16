@@ -1,30 +1,26 @@
 """State of one agentic tie. The model proposes; this class computes, judges and limits."""
 
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from typing import Any
 
 from app.agent import tools
+from app.agent.config import (
+    ApplyBulkShift,
+    ApplyTiePoint,
+    Config,
+    Emit,
+    Event,
+    Finish,
+    RotatePhase,
+    SuggestBulkShift,
+    SuggestTiePoints,
+)
 from app.agent.view import build_view
 from app.core.exceptions import InvalidInputError
 from app.well_tie import adjust, model
-from app.well_tie.types import TieInputs, TieState
-
-Event = dict[str, Any]  # Any: JSON payload
-Emit = Callable[[Event], None]
+from app.well_tie.config import TieInputs, TieState
 
 MIN_GAIN = 0.002
-
-
-@dataclass(frozen=True)
-class Config:
-    limits: adjust.Limits = adjust.Limits()
-    target_correlation: float = 0.80
-    target_lag_ms: float = 4.0
-    max_iterations: int = 15
-    max_stalled: int = 3
-    max_failures: int = 3
-    max_turns: int = 40
 
 
 class TieSession:
@@ -70,31 +66,31 @@ class TieSession:
             return {"error": self.fail(str(error))}
         self.failures = 0
 
-        if isinstance(args, tools.Finish):
+        if isinstance(args, Finish):
             self.stop("finished", args.summary)
             return {"status": "finished"}
-        if isinstance(args, tools.SuggestBulkShift):
+        if isinstance(args, SuggestBulkShift):
             shift, corr = adjust.suggest_bulk_shift(
                 self.inputs, self.evaluation, self.state, self.config.limits
             )
             result: Event = {"shift_ms": shift, "correlation_if_applied": round(corr, 3)}
             return self._report(name, args.reason, result)
-        if isinstance(args, tools.SuggestTiePoints):
+        if isinstance(args, SuggestTiePoints):
             points = adjust.suggest_tie_points(self.inputs, self.evaluation, args.max_points)
             result = {"points": [{"time_ms": t, "shift_ms": s} for t, s in points]}
             return self._report(name, args.reason, result)
 
-        if isinstance(args, tools.ApplyBulkShift):
+        if isinstance(args, ApplyBulkShift):
             candidate = adjust.shift_bulk(self.state, args.shift_ms)
             label = f"Time shift {args.shift_ms:+.0f} ms"
-        elif isinstance(args, tools.ApplyTiePoint):
+        elif isinstance(args, ApplyTiePoint):
             start, end = model.window_limits(self.inputs)
             if not start <= args.time_ms <= end:
                 return {"error": f"time_ms must be between {start:.0f} and {end:.0f}."}
             candidate = adjust.add_tie_point(self.inputs, self.state, args.time_ms, args.shift_ms)
             label = f"Stretch and squeeze {args.shift_ms:+.0f} ms at {args.time_ms:.0f} ms"
         else:
-            assert isinstance(args, tools.RotatePhase)
+            assert isinstance(args, RotatePhase)
             candidate = adjust.rotate(self.state, args.degrees)
             label = f"Phase rotation {args.degrees:+.0f} degrees"
         return self._judge(candidate, label, args.reason)
