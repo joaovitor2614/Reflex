@@ -7,6 +7,16 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "python-dotenv>=1.0",
+    "langgraph>=1.3.3",
+    "langchain-core>=1.9.5",
+    "langchain-openai>=1.8.10",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+    "lasio>=0.34",
+    "segyio>=1.9.16",
+    "python-multipart>=0.0.34",
+    "httpx>=0.29.0",
+    "loguru>=0.8.0",
 ]
 
 [dependency-groups]
@@ -25,10 +35,18 @@ target-version = "py314"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header"]
+
 [tool.mypy]
 strict = true
 python_version = "3.14"
 
+[[tool.mypy.overrides]]
+module = ["lasio", "lasio.*", "segyio", "segyio.*", "scipy", "scipy.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"

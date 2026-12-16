@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+
+import { WIGGLE_TRACES } from '@/constants/plot'
+import { buildTracks, loggedSamples, timeChange, wiggleTrack } from '@/utils/tracks'
+import { view } from '@/tests/fixtures'
+
+describe('log plot tracks', () => {
+  it('keeps only the times where every log exists', () => {
+    expect(loggedSamples(view)).toEqual([1, 2, 3, 4])
+  })
+
+  it('gives every track the same time axis', () => {
+    const times = buildTracks(view, view).map((track) => track.data.map((row) => row.TWT))
+
+    expect(times.every((t) => t.join() === '4,8,12,16')).toBe(true)
+  })
+
+  it('draws the wiggle as repeated traces with filled positive lobes only', () => {
+    const track = wiggleTrack('s', 'Seismic', 100, [0, 4], [1, -1], 'black', true, 1)
+
+    expect(track.fills).toHaveLength(WIGGLE_TRACES)
+    expect(track.data[0]!.lobe2).toBeGreaterThan(2)
+    expect(track.data[1]!.lobe2).toBe(2)
+    expect(track.data[1]!.trace2).toBeLessThan(2)
+  })
+
+  it('leaves the synthetic unfilled', () => {
+    const synthetic = buildTracks(view, view).find((track) => track.id === 'synthetic')
+
+    expect(synthetic?.fills).toEqual([])
+  })
+
+  it('measures how far the time of a depth moved', () => {
+    expect(timeChange(view, 4)).toBe(4)
+    expect(timeChange(view, 14)).toBe(6)
+    expect(timeChange(view, 40)).toBe(6)
+  })
+})

@@ -1,0 +1,148 @@
+"""State of one agentic tie. The model proposes; this class computes, judges and limits."""
+
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from app.agent import tools
+from app.agent.view import build_view
+from app.core.exceptions import InvalidInputError
+from app.well_tie import adjust, model
+from app.well_tie.types import TieInputs, TieState
+
+Event = dict[str, Any]  # Any: JSON payload
+Emit = Callable[[Event], None]
+
+MIN_GAIN = 0.002
+
+
+@dataclass(frozen=True)
+class Config:
+    limits: adjust.Limits = adjust.Limits()
+    target_correlation: float = 0.80
+    target_lag_ms: float = 4.0
+    max_iterations: int = 15
+    max_stalled: int = 3
+    max_failures: int = 3
+    max_turns: int = 40
+
+
+class TieSession:
+    def __init__(self, inputs: TieInputs, emit: Emit, config: Config | None = None) -> None:
+        self.inputs = inputs
+        self.emit = emit
+        self.config = config or Config()
+        self.state = TieState()
+        self.evaluation = model.evaluate(inputs, self.state)
+        self.iteration = 0
+        self.stalled = 0
+        self.failures = 0
+        self.turns = 0
+        self.status: str | None = None
+        self.summary = ""
+
+    def metrics(self) -> dict[str, float]:
+        return {k: round(v, 3) for k, v in asdict(self.evaluation.metrics).items()}
+
+    def target_met(self) -> bool:
+        metrics = self.evaluation.metrics
+        return (
+            metrics.correlation >= self.config.target_correlation
+            and abs(metrics.lag_ms) <= self.config.target_lag_ms
+        )
+
+    def stop(self, status: str, summary: str = "") -> None:
+        self.status = self.status or status
+        self.summary = self.summary or summary
+
+    def fail(self, message: str) -> str:
+        """A turn without a usable tool call."""
+        self.failures += 1
+        self.emit({"type": "warning", "message": message})
+        if self.failures >= self.config.max_failures:
+            self.stop("failed", "The model did not produce a valid tool call.")
+        return message
+
+    def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:  # Any: JSON
+        try:
+            args = tools.parse_call(name, arguments)
+        except InvalidInputError as error:
+            return {"error": self.fail(str(error))}
+        self.failures = 0
+
+        if isinstance(args, tools.Finish):
+            self.stop("finished", args.summary)
+            return {"status": "finished"}
+        if isinstance(args, tools.SuggestBulkShift):
+            shift, corr = adjust.suggest_bulk_shift(
+                self.inputs, self.evaluation, self.state, self.config.limits
+            )
+            result: Event = {"shift_ms": shift, "correlation_if_applied": round(corr, 3)}
+            return self._report(name, args.reason, result)
+        if isinstance(args, tools.SuggestTiePoints):
+            points = adjust.suggest_tie_points(self.inputs, self.evaluation, args.max_points)
+            result = {"points": [{"time_ms": t, "shift_ms": s} for t, s in points]}
+            return self._report(name, args.reason, result)
+
+        if isinstance(args, tools.ApplyBulkShift):
+            candidate = adjust.shift_bulk(self.state, args.shift_ms)
+            label = f"Time shift {args.shift_ms:+.0f} ms"
+        elif isinstance(args, tools.ApplyTiePoint):
+            start, end = model.window_limits(self.inputs)
+            if not start <= args.time_ms <= end:
+                return {"error": f"time_ms must be between {start:.0f} and {end:.0f}."}
+            candidate = adjust.add_tie_point(self.inputs, self.state, args.time_ms, args.shift_ms)
+            label = f"Stretch and squeeze {args.shift_ms:+.0f} ms at {args.time_ms:.0f} ms"
+        else:
+            assert isinstance(args, tools.RotatePhase)
+            candidate = adjust.rotate(self.state, args.degrees)
+            label = f"Phase rotation {args.degrees:+.0f} degrees"
+        return self._judge(candidate, label, args.reason)
+
+    def _report(self, name: str, reason: str, result: Event) -> Event:
+        self.emit({"type": "tool", "name": name, "reason": reason, "result": result})
+        return result
+
+    def _judge(self, candidate: TieState, label: str, reason: str) -> Event:
+        self.iteration += 1
+        before = self.metrics()
+        message = adjust.violation(self.inputs, candidate, self.config.limits)
+        view = None
+        if message:
+            status = "blocked"
+        else:
+            result = model.evaluate(self.inputs, candidate)
+            gain = result.metrics.correlation - self.evaluation.metrics.correlation
+            closer = abs(result.metrics.lag_ms) < abs(self.evaluation.metrics.lag_ms)
+            if gain > MIN_GAIN or (gain >= -MIN_GAIN and closer):
+                status = "kept"
+                message = f"Correlation changed by {gain:+.3f}."
+                self.state, self.evaluation = candidate, result
+                view = build_view(self.inputs, result)
+            else:
+                status = "reverted"
+                message = f"No improvement (correlation {gain:+.3f}), so it was undone."
+        self.stalled = 0 if status == "kept" else self.stalled + 1
+        outcome: Event = {
+            "status": status,
+            "message": message,
+            "metrics_before": before,
+            "metrics_after": self.metrics(),
+        }
+        self.emit(
+            {
+                "type": "iteration",
+                "number": self.iteration,
+                "action": label,
+                "reason": reason,
+                "view": view,
+                **outcome,
+            }
+        )
+        if self.target_met():
+            self.stop("target_met", "The tie reached the quality target.")
+        elif self.stalled >= self.config.max_stalled:
+            self.stop("no_improvement", "Stopped after several changes without improvement.")
+        elif self.iteration >= self.config.max_iterations:
+            self.stop("max_iterations", "Stopped at the iteration limit.")
+        return outcome

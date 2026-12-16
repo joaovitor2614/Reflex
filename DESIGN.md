@@ -87,7 +87,7 @@ Left aligned. Numeric columns right aligned. The tracks take all remaining width
 
 ## Components
 
-Not implemented yet. Build each one when its feature needs it, with these rules. All have hover, focus-visible and disabled states where interactive.
+Implemented so far: controls (`TieControls`), tracks (`LogTrack`), agent steps (`AgentSteps`), metrics (`MetricsBar`). Build the others when a feature needs them. Interactive ones have hover, focus-visible and disabled states.
 
 | Component | Variants and states | Rules |
 |---|---|---|

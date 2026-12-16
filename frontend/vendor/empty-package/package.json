@@ -1,0 +1,6 @@
+{
+  "name": "empty-package",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stands in for unused runtime dependencies declared by wellioviz"
+}

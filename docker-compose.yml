@@ -13,6 +13,10 @@ services:
     environment:
       # Bind mounts from Windows do not emit file events; poll for --reload.
       WATCHFILES_FORCE_POLLING: "true"
+      # LM Studio runs on the host, not in a container.
+      LLM_BASE_URL: http://host.docker.internal:1234/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 5s

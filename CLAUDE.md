@@ -1,8 +1,8 @@
 # Reflex
 
-Proof-of-concept platform: a geoscience web app (upload and manage SEG-Y, wells, horizons) plus an AI agent that orchestrates a post-stack seismic inversion pipeline through MCP tools.
+Proof-of-concept: an AI agent (local LLM, agentic loop) that ties a well to seismic data, with a web app that shows every step live.
 
-Source of truth for scope, use cases, requirements and tool specs: @docs/PoC_Agente_MCP_Inversao_Sismica.txt (Portuguese). Do not duplicate it here; read it before changing behavior.
+Source of truth for scope, requirements and limits: @docs/ESPECIFICACAO_Agente_Amarracao_Poco_Sismica.md (Portuguese). Do not duplicate it here; read it before changing behavior.
 
 Domain-specific guides (read the one that matches your task):
 
@@ -11,12 +11,13 @@ Domain-specific guides (read the one that matches your task):
 
 ## Repo map
 
-- `frontend/` - Vue 3 + TypeScript web app (Vite, Pinia)
-- `backend/` - FastAPI app, PostgreSQL via SQLAlchemy
-- MCP server - standalone, reusable artifact. TODO: decide location (inside `backend/` or its own package)
-- Inversion worker - async jobs, separate from the request/response cycle. TODO: decide job runner
-- `docker-compose.yml` - dev environment (`docker compose up --build`); frontend and backend share the Compose default network, the Vite proxy reaches the API at `http://backend:8000`
-- `docs/` - specs and decisions
+- `frontend/` - Vue 3 + TypeScript app (Vite, Pinia, wellioviz log plot); design system in `DESIGN.md`
+- `backend/` - FastAPI app
+  - `app/well_tie/` - pure scientific core (no FastAPI, no LLM)
+  - `app/agent/` - LangGraph harness; the model is served by LM Studio
+  - `scripts/` - synthetic data generator and no-LLM baseline
+- `docker-compose.yml` - dev environment (`docker compose up --build`); LM Studio runs on the host
+- `docs/` - specification and plan
 
 ## Language
 
@@ -24,14 +25,14 @@ All code, comments, commit messages, identifiers and UI text in English. The spe
 
 ## Invariants (do not break without asking)
 
-1. Every MCP tool takes a `session_id`; access is scoped per session (no cross-session access).
-2. No binary data (SEG-Y, cubes) goes through the MCP channel. Tools exchange references (`*_ref`, `job_id`) and metadata only.
-3. Inversion is async: `start_inversion` -&gt; `get_inversion_status` -&gt; `get_inversion_result`. Never block the agent loop.
-4. The pipeline is decomposed into atomic tools (validate, wavelet, low-freq model, inversion, QC, horizon map). Do not add a monolithic "run everything" tool.
-5. Guardrails first: if data is invalid (e.g. horizon outside the volume), refuse and ask; never fabricate results.
-6. The default LLM is local. Open standalone MCP mode is for the public F3 Netherlands dataset only, never proprietary data.
-7. Reuse PyLops 
-8. Out of scope for v1: pre-stack/elastic inversion, large volumes, enterprise auth, LLM training. Do not expand scope.
+1. No number in a tie comes from the model: it picks actions and arguments, code computes.
+2. Guardrails and keep/revert decisions live in code (`app/agent/session.py`), never only in the prompt.
+3. Quality is judged by correlation, lag, phase and velocity change together.
+4. The agent never changes the user's chosen wavelet, curves or checkshot (it may rotate phase).
+5. `data/truth/` is for tests only; the application never reads it.
+6. The LLM is local. Do not send seismic or well data to external services.
+7. Tools stay few, flat and well typed; the local model is weak at complex arguments.
+8. Out of scope for v1: real data, deviated wells, multi-well, pre-stack, auth, database, MCP.
 
 ## Workflow
 

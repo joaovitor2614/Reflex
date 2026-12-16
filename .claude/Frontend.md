@@ -1,6 +1,6 @@
 # Frontend (Vue 3 + TypeScript)
 
-Project-wide rules are in @CLAUDE.md. Use cases and requirements (especially UC-01, UC-02, RF-07) are in @docs/PoC_Agente_MCP_Inversao_Sismica.txt.
+Project-wide rules are in @CLAUDE.md. Use cases are in @docs/ESPECIFICACAO_Agente_Amarracao_Poco_Sismica.md.
 
 ## Stack
 
@@ -10,7 +10,7 @@ Project-wide rules are in @CLAUDE.md. Use cases and requirements (especially UC-
 - Vite
 - ESLint (flat config)
 - vitest for unit/component tests, Cypress for end-to-end tests
-- TODO: UI component library and map/chart library are not decided
+- No UI component library. Log plot: `wellioviz` (D3)
 
 ## Design system
 
@@ -36,10 +36,17 @@ Read `/DESIGN.md` before any UI work. Use only the semantic tokens in `src/asset
 
 ## What this app must show
 
-- Session creation and upload of SEG-Y, LAS wells and horizons (UC-01)
-- Agent chat plus a visible **trace** of tool calls and reasoning (RF-07). The trace is a core feature, not a debug panel
-- Results: horizon maps and QC metrics (UC-02, UC-03)
-- Progress of long-running jobs without blocking the UI (RF-04)
+- Selection of well, DT, RHOB, checkshot (with `.txt` import) and wavelet
+- The agent's steps live (server-sent events): the trace is a core feature
+- Log plot on a shared two-way time axis, with seismic and synthetic wiggle tracks
+- Correlation, lag, phase, velocity change and downloads
+
+## Log plot (`wellioviz` 0.0.34 quirks)
+
+- Templates are built in `src/utils/tracks.ts`; `LogTrack.vue` is the only caller of the library
+- Keep `header_sep_svg_or_not: 'yes'`: with `'no'` it throws after drawing
+- Keep hover off: it uses an API removed from D3
+- Its unused `npm` and `browserfy` dependencies are replaced by `vendor/empty-package` through `overrides`
 
 ## Commands
 

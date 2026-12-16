@@ -1,0 +1,197 @@
+/** Builds wellioviz templates. Every track shares the same vertical two-way time axis. */
+import { scaleLinear } from 'd3'
+
+import { AXIS_WIDTH, PLOT_HEIGHT, WIGGLE_GAIN, WIGGLE_TRACES } from '@/constants/plot'
+import type { TieView } from '@/typings/tie'
+
+export type Row = Record<string, number>
+
+export interface Curve {
+  name: string
+  color: string
+}
+
+export interface Fill {
+  from: string
+  to: string
+  color: string
+}
+
+export interface Track {
+  id: string
+  title: string
+  width: number
+  data: Row[]
+  curves: Curve[]
+  fills: Fill[]
+  domain: [number, number]
+}
+
+const TIME = 'TWT'
+
+/** Samples where every log exists, so all tracks cover exactly the same times. */
+export function loggedSamples(view: TieView): number[] {
+  return view.time_ms
+    .map((_, index) => index)
+    .filter((i) => view.dt[i] != null && view.rhob[i] != null && view.ai[i] != null)
+}
+
+function extent(values: number[]): [number, number] {
+  const low = Math.min(...values)
+  const high = Math.max(...values)
+  const pad = (high - low) * 0.05 || 1
+  return [low - pad, high + pad]
+}
+
+function lineTrack(
+  id: string,
+  title: string,
+  width: number,
+  times: number[],
+  series: { name: string; color: string; values: number[] }[],
+): Track {
+  return {
+    id,
+    title,
+    width,
+    data: times.map((time, row) => {
+      const entry: Row = { [TIME]: time }
+      for (const s of series) entry[s.name] = s.values[row]!
+      return entry
+    }),
+    curves: series.map(({ name, color }) => ({ name, color })),
+    fills: [],
+    domain: extent(series.flatMap((s) => s.values)),
+  }
+}
+
+/** The same trace repeated side by side. With `fill`, positive lobes are filled. */
+export function wiggleTrack(
+  id: string,
+  title: string,
+  width: number,
+  times: number[],
+  amplitude: number[],
+  color: string,
+  fill: boolean,
+  peak: number,
+): Track {
+  const scaled = amplitude.map((a) => (a / peak) * WIGGLE_GAIN)
+  const traces = Array.from({ length: WIGGLE_TRACES }, (_, k) => k)
+  return {
+    id,
+    title,
+    width,
+    data: times.map((time, row) => {
+      const entry: Row = { [TIME]: time }
+      for (const k of traces) {
+        entry[`trace${k}`] = k + scaled[row]!
+        entry[`base${k}`] = k
+        entry[`lobe${k}`] = k + Math.max(scaled[row]!, 0)
+      }
+      return entry
+    }),
+    curves: traces.flatMap((k) => [
+      { name: `trace${k}`, color },
+      { name: `base${k}`, color: 'none' },
+      { name: `lobe${k}`, color: 'none' },
+    ]),
+    fills: fill ? traces.map((k) => ({ from: `lobe${k}`, to: `base${k}`, color })) : [],
+    domain: [-1, WIGGLE_TRACES],
+  }
+}
+
+/** How much the time of each depth moved from the initial TDR, against current time. */
+export function timeChange(view: TieView, time: number): number {
+  const { twt_ms: now, initial_twt_ms: initial } = view.tdr
+  const next = now.findIndex((t) => t >= time)
+  if (next <= 0) return next === 0 ? now[0]! - initial[0]! : now.at(-1)! - initial.at(-1)!
+  const weight = (time - now[next - 1]!) / (now[next]! - now[next - 1]!)
+  const before = now[next - 1]! - initial[next - 1]!
+  return before + weight * (now[next]! - initial[next]! - before)
+}
+
+export function buildTracks(view: TieView, initial: TieView): Track[] {
+  const samples = loggedSamples(view)
+  const times = samples.map((i) => view.time_ms[i]!)
+  const pick = (values: (number | null)[]) => samples.map((i) => values[i]!)
+  const byTime = new Map(initial.time_ms.map((t, i) => [t, initial.synthetic[i]!]))
+  const first = times.map((t) => byTime.get(t) ?? 0)
+  const peak = Math.max(...pick(view.seismic).map(Math.abs), 1e-6)
+
+  return [
+    lineTrack('dt', 'DT (us/m)', 110, times, [
+      { name: 'DT', color: 'var(--color-log-sonic)', values: pick(view.dt) },
+    ]),
+    lineTrack('rhob', 'RHOB (g/cm3)', 100, times, [
+      { name: 'RHOB', color: 'var(--color-log-density)', values: pick(view.rhob) },
+    ]),
+    lineTrack('ai', 'Impedance', 100, times, [
+      { name: 'AI', color: 'var(--color-log-impedance)', values: pick(view.ai) },
+    ]),
+    wiggleTrack('seismic', 'Seismic', 190, times, pick(view.seismic), 'var(--color-seismic)', true, peak),
+    wiggleTrack('synthetic', 'Synthetic', 190, times, pick(view.synthetic), 'var(--color-synthetic)', false, peak),
+    wiggleTrack('initial', 'Initial synthetic', 190, times, first, 'var(--color-text-muted)', false, peak),
+    lineTrack('tdr', 'TDR change (ms)', 110, times, [
+      { name: 'CHANGE', color: 'var(--color-residual)', values: times.map((t) => timeChange(view, t)) },
+    ]),
+  ]
+}
+
+/** The template `wellioviz.curveBox` expects. */
+export function toTemplate(track: Track, elementId: string, showAxis: boolean): unknown[] {
+  const left = showAxis ? AXIS_WIDTH : 2
+  const width = track.width + (showAxis ? AXIS_WIDTH : 0)
+  const names = track.curves.map((c) => c.name)
+  return [
+    {
+      curve_box: {
+        div_id: elementId,
+        show_title: 'no',
+        title: { text: '' },
+        width,
+        height: PLOT_HEIGHT,
+        margin: { top: 8, right: 4, bottom: 8, left },
+        // 'no' makes wellioviz 0.0.34 throw after drawing, so its header is drawn and hidden.
+        header_sep_svg_or_not: 'yes',
+        svg_header_height: '0',
+        gridlines: 'no',
+        grouped_or_independent_x_scales: 'grouped',
+        mouseover_yes_or_no: 'no',
+      },
+      components: [
+        {
+          curves: [
+            {
+              data: track.data,
+              curve_names: names,
+              curve_colors: track.curves.map((c) => c.color),
+              curve_stroke_dasharray: names.map(() => '0'),
+              stroke_width: names.map(() => 1.2),
+              stroke_linecap: names.map(() => 'round'),
+              curve_units: names.map(() => ''),
+              depth_curve_name: TIME,
+              depth_type_string: '',
+              depth_units_string: ['ms'],
+              min_depth: 'autocalculate',
+              max_depth: 'autocalculate',
+              scale_linear_log_or_yours: {
+                yours: scaleLinear().domain(track.domain).range([left, width - 4]),
+              },
+              fill: track.fills.map((f) => ({
+                fill: 'yes',
+                curve_name: f.from,
+                curve2: f.to,
+                fill_direction: 'between',
+                cutoffs: [-1e9],
+                fill_colors: [f.color],
+              })),
+            },
+          ],
+          lines: [],
+          rectangles: [],
+        },
+      ],
+    },
+  ]
+}
