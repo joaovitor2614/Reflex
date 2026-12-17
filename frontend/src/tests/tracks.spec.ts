@@ -44,10 +44,32 @@ describe('log plot tracks', () => {
     expect(template).toMatchObject({ curve_box: { width: 320, height: 500 } })
   })
 
+  it('writes each track name in the color of its line', () => {
+    const colors = Object.fromEntries(buildTracks(view, view).map((t) => [t.id, t.color]))
+
+    expect(colors).toMatchObject({
+      seismic: 'var(--color-seismic)',
+      synthetic: 'var(--color-synthetic)',
+      dt: 'var(--color-log-sonic)',
+    })
+  })
+
   it('shows rounded scale limits for logs and none for wiggles', () => {
     const tracks = buildTracks(view, view)
 
     expect(tracks[0]!.limits).toEqual([394, 412])
     expect(tracks.find((track) => track.id === 'seismic')!.limits).toBeNull()
+  })
+
+  it('draws the change being tested dashed over the synthetic', () => {
+    const plain = buildTracks(view, view).find((track) => track.id === 'synthetic')!
+    const tested = buildTracks(view, view, view).find((track) => track.id === 'synthetic')!
+
+    expect(plain.curves.some((curve) => curve.dashed)).toBe(false)
+    expect(tested.curves.filter((curve) => curve.dashed)).toHaveLength(WIGGLE_TRACES)
+    const [template] = toTemplate(tested, 'id', false, { width: 200, height: 300 }) as {
+      components: { curves: { curve_stroke_dasharray: string[] }[] }[]
+    }[]
+    expect(template!.components[0]!.curves[0]!.curve_stroke_dasharray).toContain('5 3')
   })
 })

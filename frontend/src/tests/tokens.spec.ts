@@ -33,18 +33,19 @@ const textTokens = [
   '--color-success',
   '--color-warning',
   '--color-danger',
+  // Track names are written in the color of their line.
+  '--color-seismic',
+  '--color-synthetic',
+  '--color-residual',
+  '--color-log-sonic',
+  '--color-log-density',
+  '--color-log-impedance',
 ]
 const graphicTokens = [
   '--color-border-control',
   '--color-focus',
-  '--color-seismic',
-  '--color-synthetic',
-  '--color-residual',
   '--color-wavelet',
   '--color-log-gamma',
-  '--color-log-sonic',
-  '--color-log-density',
-  '--color-log-impedance',
 ]
 
 describe.each(['light', 'dark'] as const)('design tokens, %s theme', (theme) => {

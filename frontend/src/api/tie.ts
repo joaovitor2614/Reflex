@@ -1,5 +1,15 @@
 /** The only module that talks to the backend. The Vite dev server proxies `/api`. */
-import type { LlmStatus, RunEvent, RunRequest, Wavelet, Well } from '@/typings/tie'
+import type {
+  ChatMessage,
+  ImportOptions,
+  LlmStatus,
+  RunEvent,
+  RunRequest,
+  TieView,
+  UploadProgress,
+  Wavelet,
+  Well,
+} from '@/typings/tie'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
@@ -23,11 +33,82 @@ export const getWell = (id: string) => request<Well>(`/wells/${segment(id)}`)
 export const listWavelets = () => request<Wavelet[]>('/wavelets')
 export const getLlmStatus = () => request<LlmStatus>('/llm/status')
 
-export function uploadCheckshot(wellId: string, file: File) {
+export const askChat = (runId: string, question: string, history: ChatMessage[]) =>
+  request<{ reply: string }>(`/runs/${segment(runId)}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, history }),
+  })
+
+export const listSeismic = () => request<{ id: string }[]>('/seismic')
+
+export const getPreview = (selection: RunRequest) =>
+  request<TieView>(`/preview?${new URLSearchParams({ ...selection })}`)
+
+type OnProgress = (progress: UploadProgress) => void
+
+/** fetch cannot report upload progress, so imports use XMLHttpRequest. */
+function upload(
+  method: 'POST' | 'PUT',
+  path: string,
+  body: XMLHttpRequestBodyInit,
+  onProgress: OnProgress,
+): Promise<{ id: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(method, `/api${path}`)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress({ phase: 'uploading', fraction: event.loaded / event.total })
+      }
+    }
+    // The server still validates and indexes the file after the last byte.
+    xhr.upload.onload = () => onProgress({ phase: 'processing', fraction: 1 })
+    xhr.onerror = () => reject(new Error('The backend is not reachable. Start it and try again.'))
+    xhr.onload = () => {
+      let parsed: { id?: string; detail?: unknown } | null = null
+      try {
+        parsed = JSON.parse(xhr.responseText) as { id?: string; detail?: unknown }
+      } catch {
+        parsed = null
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && parsed?.id) return resolve({ id: parsed.id })
+      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      reject(new Error(detail ?? `The upload failed with status ${xhr.status}.`))
+    }
+    xhr.send(body)
+  })
+}
+
+function form(file: File, fields: Record<string, string | undefined> = {}): FormData {
   const body = new FormData()
   body.append('file', file)
-  return request<{ id: string }>(`/wells/${segment(wellId)}/checkshots`, { method: 'POST', body })
+  for (const [name, value] of Object.entries(fields))
+    if (value !== undefined) body.append(name, value)
+  return body
 }
+
+export const importWell = (file: File, { x, y }: ImportOptions, onProgress: OnProgress) =>
+  upload('POST', '/wells', form(file, { x: x?.toString(), y: y?.toString() }), onProgress)
+
+export const importSeismic = (file: File, onProgress: OnProgress) =>
+  upload('PUT', `/seismic/${segment(file.name)}`, file, onProgress)
+
+export const importWavelet = (file: File, onProgress: OnProgress) =>
+  upload('POST', '/wavelets', form(file), onProgress)
+
+export const importCheckshot = (
+  wellId: string,
+  file: File,
+  { owt, tvdss }: ImportOptions,
+  onProgress: OnProgress,
+) =>
+  upload(
+    'POST',
+    `/wells/${segment(wellId)}/checkshots`,
+    form(file, { owt: String(owt ?? false), tvdss: String(tvdss ?? false) }),
+    onProgress,
+  )
 
 export const createRun = (run: RunRequest) =>
   request<{ id: string }>('/runs', {

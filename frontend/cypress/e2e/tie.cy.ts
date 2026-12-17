@@ -1,7 +1,10 @@
-import { metrics, view } from '../../src/tests/fixtures'
+import { goal, metrics, view } from '../../src/tests/fixtures'
 
 const events = [
-  { type: 'started', view },
+  { type: 'started', view, goal },
+  { type: 'thinking', turn: 1 },
+  { type: 'proposal', name: 'apply_bulk_shift', reason: 'It lags.', args: { shift_ms: 12 } },
+  { type: 'candidate', label: 'Time shift +12 ms', view },
   {
     type: 'iteration',
     number: 1,
@@ -12,6 +15,7 @@ const events = [
     metrics_before: metrics,
     metrics_after: { ...metrics, correlation: 0.8 },
     view: { ...view, metrics: { ...metrics, correlation: 0.8 } },
+    stalled: 0,
   },
   {
     type: 'finished',
@@ -35,14 +39,35 @@ describe('Tie screen', () => {
       checkshots: ['field'],
     }).as('well')
     cy.intercept('GET', '/api/wavelets', [{ id: 'ricker25', name: 'Ricker 25 Hz' }])
+    cy.intercept('GET', '/api/seismic', [{ id: 'volume' }])
+    cy.intercept({ pathname: '/api/preview' }, view).as('preview')
     cy.intercept('GET', '/api/llm/status', { ready: true, model: 'qwen', message: 'Model ready.' })
     cy.intercept('POST', '/api/runs', { statusCode: 201, body: { id: 'run1' } }).as('run')
     cy.intercept('GET', '/api/runs/run1/events', {
       headers: { 'content-type': 'text/event-stream' },
       body: stream,
     })
+    cy.viewport(1440, 900)
     cy.visit('/')
-    cy.wait('@well')
+    cy.wait('@preview')
+  })
+
+  it('keeps the content clear of the permanent sidebar', () => {
+    cy.get('[data-testid="import-well"]').should('be.visible')
+    cy.get('.v-navigation-drawer').then(($drawer) => {
+      const width = $drawer[0]!.getBoundingClientRect().width
+      cy.get('.v-main').should(($main) => {
+        assert.isAtLeast(parseFloat($main.css('padding-left')), width)
+      })
+    })
+    cy.get('main').should('have.length', 1)
+  })
+
+  it('shows the logs and the first synthetic before any run', () => {
+    cy.get('[data-testid="track-dt"] svg.components').should('exist')
+    cy.get('[data-testid="track-synthetic"] svg.components').should('exist')
+    cy.get('[data-testid="correlation"]').should('have.text', '0.420')
+    cy.get('[data-testid="step"]').should('not.exist')
   })
 
   it('runs a tie and shows the steps, tracks, metrics and downloads', () => {
@@ -55,6 +80,8 @@ describe('Tie screen', () => {
     cy.contains('button', 'Time shift +12 ms').click()
     cy.contains('The synthetic lags the seismic.').should('be.visible')
     cy.get('[data-testid="correlation"]').should('have.text', '0.800')
+    cy.get('[data-testid="agent-now"]').should('have.text', 'Goal met')
+    cy.get('[data-testid="meter-iterations"]').should('contain', '1 of 15')
     cy.get('[data-testid="track-seismic"] path.area').should('have.length', 5)
     cy.get('[data-testid="track-synthetic"] path.area').should('not.exist')
     cy.contains('a', 'Tied checkshot').should(
@@ -62,6 +89,22 @@ describe('Tie screen', () => {
       'href',
       '/api/runs/run1/exports/checkshot_tied.txt',
     )
+  })
+
+  it('answers questions once the tie has finished', () => {
+    cy.intercept('POST', '/api/runs/run1/chat', { reply: 'The synthetic lagged by 12 ms.' }).as(
+      'chat',
+    )
+    cy.get('[data-testid="chat-input"] input').should('be.disabled')
+    cy.contains('button', 'Run tie').click()
+    cy.get('[data-testid="summary"]').should('exist')
+
+    cy.get('[data-testid="chat-input"] input').type('Why shift?{enter}')
+
+    cy.wait('@chat')
+      .its('request.body')
+      .should('deep.equal', { question: 'Why shift?', history: [] })
+    cy.get('[data-testid="chat-message"]').last().should('contain', 'lagged by 12 ms')
   })
 
   it('chooses a wavelet and fills the window with the plot', () => {
@@ -83,17 +126,67 @@ describe('Tie screen', () => {
     })
   })
 
+  it('imports a seismic volume and selects it', () => {
+    cy.intercept('PUT', '/api/seismic/new.sgy', { statusCode: 201, body: { id: 'new' } }).as('put')
+    cy.intercept('GET', '/api/seismic', [{ id: 'volume' }, { id: 'new' }])
+
+    cy.get('[data-testid="import-seismic"]').click()
+    cy.get('[data-testid="import-file"]').selectFile(
+      { contents: Cypress.Buffer.from('x'), fileName: 'new.sgy' },
+      { force: true },
+    )
+    cy.get('[data-testid="import-submit"]').click()
+
+    cy.wait('@put')
+    cy.get('[data-testid="import-dialog"]').should('not.exist')
+    cy.get('[data-testid="seismic"] input').should('have.value', 'new')
+  })
+
+  it('sends the checkshot options with the file', () => {
+    cy.intercept('POST', '/api/wells/WELL-01/checkshots', {
+      statusCode: 201,
+      body: { id: 'tdr' },
+    }).as('checkshot')
+
+    cy.get('[data-testid="import-checkshot"]').click()
+    cy.contains('label', 'Time is one-way (OWT)').click()
+    cy.get('[data-testid="import-file"]').selectFile(
+      { contents: Cypress.Buffer.from('x'), fileName: 'tdr.las' },
+      { force: true },
+    )
+    cy.get('[data-testid="import-submit"]').click()
+
+    cy.wait('@checkshot').its('request.body').should('contain', 'name="owt"')
+    cy.get('[data-testid="import-dialog"]').should('not.exist')
+  })
+
+  it('refuses a file of the wrong kind without sending it', () => {
+    cy.intercept('POST', '/api/wells', cy.spy().as('sent'))
+
+    cy.get('[data-testid="import-well"]').click()
+    cy.get('[data-testid="import-file"]').selectFile(
+      { contents: Cypress.Buffer.from('x'), fileName: 'well.txt' },
+      { force: true },
+    )
+
+    cy.get('[data-testid="import-error"]').should('contain', 'Choose a .las file.')
+    cy.get('@sent').should('not.have.been.called')
+  })
+
   it('explains a rejected checkshot', () => {
     cy.intercept('POST', '/api/wells/WELL-01/checkshots', {
       statusCode: 422,
       body: { detail: "Line 1: expected the header 'MD_M TWT_MS'." },
     })
 
-    cy.get('[data-testid="checkshot-file"]').selectFile({
-      contents: Cypress.Buffer.from('nothing'),
-      fileName: 'bad.txt',
-    }, { force: true })
+    cy.get('[data-testid="import-checkshot"]').click()
+    cy.get('[data-testid="import-file"]').selectFile(
+      { contents: Cypress.Buffer.from('nothing'), fileName: 'bad.txt' },
+      { force: true },
+    )
+    cy.get('[data-testid="import-submit"]').click()
 
-    cy.get('[role="alert"]').should('contain', 'MD_M TWT_MS')
+    cy.get('[data-testid="import-error"]').should('contain', 'MD_M TWT_MS')
+    cy.get('[data-testid="import-dialog"]').should('exist')
   })
 })

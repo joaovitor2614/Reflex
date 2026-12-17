@@ -11,6 +11,7 @@ Project-wide rules are in @CLAUDE.md. Requirements are in @docs/ESPECIFICACAO_Ag
 - `app/repositories/` - file access under `DATA_DIR` (no database yet)
 - `app/core/exceptions/`, `app/settings/` (`config.py` types, `loader.py` reads the environment)
 - `scripts/` - `make_synthetic.py`, `baseline.py`
+- Imports: `well_tie/io.py` parses and validates (LAS 2.0, checkshot, wavelet, SEG-Y index); `repositories/datasets.py` stores under `wells/`, `seismic/`, `wavelets/`. A SEG-Y is streamed to disk (413 above 2 GB) and indexed by its CDP_X/CDP_Y
 - `data/` - generated dataset, not committed
 - `tests/` - mirrors `app/`; `conftest.py` has the dataset fixture and `FakeChat`
 
@@ -40,6 +41,7 @@ Package manager is `uv`, Python 3.14. Run from `backend/`:
 - No `print()` in application code; use `loguru` (scripts may print)
 - Raise the exceptions in `app/core/exceptions`; their message is shown to the user
 - A tie runs in a background thread, never inside a request handler
+- The chat (`agent/chat.py`) has no tools and only reads the run's record; it never touches the tie
 - A new tool needs: arguments in `agent/config.py`, entry in `agent/tools.py`, execution in `agent/session.py`, a test with `FakeChat`
 
 ## Security

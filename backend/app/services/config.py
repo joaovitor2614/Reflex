@@ -11,7 +11,7 @@ from app.agent.session import TieSession
 class Run:
     id: str
     well_id: str
-    position: tuple[int, int]
+    position: tuple[float, float]
     session: TieSession
     events: list[Event] = field(default_factory=list)
     cancel: threading.Event = field(default_factory=threading.Event)

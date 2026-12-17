@@ -1,5 +1,7 @@
 from typing import Any
 
+import pytest
+
 from app.agent.config import Config, Event
 from app.agent.graph import run_agent
 from app.agent.session import TieSession
@@ -20,6 +22,10 @@ def run(
 def best_shift(inputs: TieInputs) -> float:
     evaluation = model.evaluate(inputs, TieState())
     return adjust.suggest_bulk_shift(inputs, evaluation, TieState(), Limits())[0]
+
+
+def types(events: list[Event]) -> list[str]:
+    return [e["type"] for e in events]
 
 
 def statuses(events: list[Event]) -> list[str]:
@@ -69,3 +75,27 @@ def test_user_stop(inputs: TieInputs) -> None:
     run_agent(session, FakeChat([("suggest_bulk_shift", {})]), lambda: True)
 
     assert session.status == "stopped"
+
+
+def test_the_choice_is_shown_before_it_is_tested_and_decided(inputs: TieInputs) -> None:
+    _, events = run(
+        inputs, [("apply_bulk_shift", {"shift_ms": 24, "reason": "lag"}), ("finish", {})]
+    )
+
+    first = types(events).index("proposal")
+    assert types(events)[first - 1] == "thinking"
+    assert types(events)[first : first + 3] == ["proposal", "candidate", "iteration"]
+    candidate, iteration = events[first + 1], events[first + 2]
+    assert candidate["label"] == iteration["action"]
+    assert iteration["status"] == "kept"
+    assert candidate["view"]["metrics"]["correlation"] == pytest.approx(
+        iteration["metrics_after"]["correlation"], abs=1e-3
+    )
+    assert iteration["stalled"] == 0
+
+
+def test_a_blocked_change_has_no_candidate_and_counts_as_stalled(inputs: TieInputs) -> None:
+    _, events = run(inputs, [("apply_bulk_shift", {"shift_ms": 5000}), ("finish", {})])
+
+    assert "candidate" not in types(events)
+    assert [e["stalled"] for e in events if e["type"] == "iteration"] == [1]

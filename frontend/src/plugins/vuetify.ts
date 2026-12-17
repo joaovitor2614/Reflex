@@ -38,6 +38,8 @@ export function createReflexVuetify() {
       defaultTheme: document.documentElement.dataset.theme ?? 'system',
       themes: { light: theme('light'), dark: theme('dark') },
     },
+    // Same breakpoints as DESIGN.md: 768px and 1200px.
+    display: { thresholds: { xs: 0, sm: 600, md: 768, lg: 1200, xl: 1920, xxl: 2560 } },
     icons: { defaultSet: 'mdi', aliases, sets: { mdi } },
     defaults: {
       VBtn: { variant: 'outlined', elevation: 0 },

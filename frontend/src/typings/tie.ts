@@ -2,7 +2,6 @@ export interface Metrics {
   correlation: number
   lag_ms: number
   phase_deg: number
-  nrms: number
   velocity_change_pct: number
 }
 
@@ -27,8 +26,23 @@ export interface TieView {
 
 export type StepStatus = 'kept' | 'reverted' | 'blocked'
 
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface Goal {
+  target_correlation: number
+  target_lag_ms: number
+  max_iterations: number
+  max_stalled: number
+}
+
 export type RunEvent =
-  | { type: 'started'; view: TieView }
+  | { type: 'started'; view: TieView; goal: Goal }
+  | { type: 'thinking'; turn: number }
+  | { type: 'proposal'; name: string; reason: string; args: Record<string, unknown> }
+  | { type: 'candidate'; label: string; view: TieView }
   | { type: 'tool'; name: string; reason: string; result: Record<string, unknown> }
   | {
       type: 'iteration'
@@ -40,6 +54,7 @@ export type RunEvent =
       metrics_before: Metrics
       metrics_after: Metrics
       view: TieView | null
+      stalled: number
     }
   | { type: 'warning'; message: string }
   | { type: 'finished'; status: string; summary: string; metrics: Metrics; view: TieView }
@@ -71,4 +86,21 @@ export interface RunRequest {
   rhob_curve: string
   checkshot_id: string
   wavelet_id: string
+  seismic_id: string
+}
+
+export type ImportKind = 'well' | 'seismic' | 'checkshot' | 'wavelet'
+
+export interface ImportOptions {
+  x?: number
+  y?: number
+  /** The checkshot time is one-way. */
+  owt?: boolean
+  /** The checkshot depth is TVDSS. */
+  tvdss?: boolean
+}
+
+export interface UploadProgress {
+  phase: 'uploading' | 'processing'
+  fraction: number
 }

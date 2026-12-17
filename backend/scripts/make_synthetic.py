@@ -1,5 +1,7 @@
 """Writes a synthetic 3D survey, three wells and their checkshots, with ground truth.
 
+Wells and traces carry X/Y coordinates, as real files do; the well is a few metres off its trace.
+
 Usage: python -m scripts.make_synthetic [--if-missing]
 The truth/ folder is for tests only; the application never reads it.
 """
@@ -25,8 +27,16 @@ DEPTH = np.arange(0.0, 2300.0 + DZ, DZ)
 LOG_TOP, LOG_BASE = 300.0, 2000.0
 TRUE_WAVELET = "ricker25_rot30"
 NOISE_RATIO = 0.18
+X0, Y0, BIN_M = 500_000.0, 7_000_000.0, 25.0
+WELL_OFFSET_M = 4.0
+SCALAR = -100  # coordinates are stored multiplied by 100
+SEISMIC_NAME = "synthetic"
 # well id -> (inline, crossline, checkshot time error in ms)
 WELLS = {"WELL-01": (108, 208, 22.0), "WELL-02": (115, 220, -28.0), "WELL-03": (123, 212, 14.0)}
+
+
+def coordinates(iline: int, xline: int) -> tuple[float, float]:
+    return X0 + BIN_M * (iline - ILINES[0]), Y0 + BIN_M * (xline - XLINES[0])
 
 
 class Earth:
@@ -78,9 +88,13 @@ def write_seismic(path: Path, earth: Earth, rng: np.random.Generator) -> None:
         for i, iline in enumerate(ILINES):
             for x, xline in enumerate(XLINES):
                 index = i * len(XLINES) + x
+                x_m, y_m = coordinates(int(iline), int(xline))
                 segy.header[index] = {
                     segyio.TraceField.INLINE_3D: int(iline),
                     segyio.TraceField.CROSSLINE_3D: int(xline),
+                    segyio.TraceField.SourceGroupScalar: SCALAR,
+                    segyio.TraceField.CDP_X: round(x_m * -SCALAR),
+                    segyio.TraceField.CDP_Y: round(y_m * -SCALAR),
                     segyio.TraceField.TRACE_SAMPLE_COUNT: len(TIME_MS),
                     segyio.TraceField.TRACE_SAMPLE_INTERVAL: int(TIME_MS[1] * 1000),
                 }
@@ -106,8 +120,9 @@ def write_well(root: Path, well_id: str, earth: Earth, rng: np.random.Generator)
 
     las = lasio.LASFile()
     las.well["WELL"] = lasio.HeaderItem("WELL", value=well_id)
-    las.well["ILINE"] = lasio.HeaderItem("ILINE", value=iline, descr="Inline at the well")
-    las.well["XLINE"] = lasio.HeaderItem("XLINE", value=xline, descr="Crossline at the well")
+    x_m, y_m = coordinates(iline, xline)
+    las.well["X"] = lasio.HeaderItem("X", unit="M", value=x_m + WELL_OFFSET_M, descr="X")
+    las.well["Y"] = lasio.HeaderItem("Y", unit="M", value=y_m + WELL_OFFSET_M, descr="Y")
     las.append_curve("DEPT", md, unit="M", descr="Measured depth, vertical well")
     las.append_curve("DT", dt, unit="US/M", descr="Sonic")
     las.append_curve("DT_NOISY", dt_noisy, unit="US/M", descr="Sonic with noise and spikes")
@@ -138,7 +153,8 @@ def generate(root: Path) -> None:
     (root / "truth").mkdir(parents=True, exist_ok=True)
     for well_id in WELLS:
         write_well(root, well_id, earth, rng)
-    write_seismic(root / "seismic.segy", earth, rng)
+    (root / "seismic").mkdir(parents=True, exist_ok=True)
+    write_seismic(root / "seismic" / f"{SEISMIC_NAME}.segy", earth, rng)
 
 
 if __name__ == "__main__":
@@ -146,5 +162,5 @@ if __name__ == "__main__":
     parser.add_argument("--if-missing", action="store_true")
     args = parser.parse_args()
     target = get_settings().data_dir
-    if not (args.if_missing and (target / "seismic.segy").exists()):
+    if not (args.if_missing and (target / "seismic" / f"{SEISMIC_NAME}.segy").exists()):
         generate(target)

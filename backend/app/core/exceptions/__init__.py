@@ -14,3 +14,7 @@ class NotFoundError(ReflexError):
 
 class ConflictError(ReflexError):
     status_code = 409
+
+
+class PayloadTooLargeError(ReflexError):
+    status_code = 413

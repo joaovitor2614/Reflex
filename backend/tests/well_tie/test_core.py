@@ -95,7 +95,7 @@ def test_checkshot_is_read() -> None:
         ("", "header"),
         (f"{HEADER}100 50", "at least 2"),
         (f"{HEADER}100 50\n200 40", "increase"),
-        (f"{HEADER}100 50\n900 90", "outside"),
+        (f"{HEADER}100 50\n900 90", "at least 2"),
         (f"{HEADER}100 abc", "two numbers"),
         (f"{HEADER}100 nan", "finite"),
     ],

@@ -23,7 +23,7 @@ def main() -> None:
     repository = DatasetRepository(get_settings().data_dir)
     for well in repository.well_ids():
         for wavelet in ("ricker25", "ricker25_rot30"):
-            inputs = repository.tie_inputs(well, "DT", "RHOB", "field", wavelet)
+            inputs = repository.tie_inputs(well, "DT", "RHOB", "field", wavelet, "synthetic")
             before = model.evaluate(inputs, TieState())
             state, after = run_baseline(inputs)
             print(

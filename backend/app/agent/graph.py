@@ -43,6 +43,7 @@ def run_agent(session: TieSession, chat: Chat, should_stop: Callable[[], bool]) 
 
     def ask(state: AgentState) -> AgentState:
         session.turns += 1
+        session.emit({"type": "thinking", "turn": session.turns})
         return {"messages": [llm.invoke(state["messages"])]}
 
     def act(state: AgentState) -> AgentState:
@@ -74,14 +75,21 @@ def run_agent(session: TieSession, chat: Chat, should_stop: Callable[[], bool]) 
     graph.add_edge("model", "act")
     graph.add_conditional_edges("act", lambda _: END if session.status else "model")
 
-    session.emit({"type": "started", "view": build_view(session.inputs, session.evaluation)})
+    session.emit(
+        {
+            "type": "started",
+            "view": build_view(session.inputs, session.evaluation),
+            "goal": session.goal(),
+        }
+    )
     if session.target_met():
         session.stop("target_met", "The initial tie already meets the target.")
     else:
-        graph.compile().invoke(
+        final = graph.compile().invoke(
             {"messages": [SystemMessage(SYSTEM_PROMPT), HumanMessage(_opening(session))]},
             {"recursion_limit": session.config.max_turns * 2 + 5},
         )
+        session.messages = final["messages"]
     session.emit(
         {
             "type": "finished",

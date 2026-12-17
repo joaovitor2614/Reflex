@@ -9,6 +9,7 @@ export type Row = Record<string, number>
 export interface Curve {
   name: string
   color: string
+  dashed?: boolean
 }
 
 export interface Fill {
@@ -20,6 +21,8 @@ export interface Fill {
 export interface Track {
   id: string
   title: string
+  /** The color of its line, also used for its name. */
+  color: string
   /** Share of the plot width, relative to the other tracks. */
   weight: number
   data: Row[]
@@ -31,6 +34,8 @@ export interface Track {
 }
 
 const TIME = 'TWT'
+/** The change being tested is drawn dashed, in a color of its own. */
+const CANDIDATE_COLOR = 'var(--color-residual)'
 
 /** Samples where every log exists, so all tracks cover exactly the same times. */
 export function loggedSamples(view: TieView): number[] {
@@ -60,6 +65,7 @@ function lineTrack(
   return {
     id,
     title,
+    color: series[0]!.color,
     weight,
     data: times.map((time, row) => {
       const entry: Row = { [TIME]: time }
@@ -83,12 +89,15 @@ export function wiggleTrack(
   color: string,
   fill: boolean,
   peak: number,
+  candidate?: number[],
 ): Track {
   const scaled = amplitude.map((a) => (a / peak) * WIGGLE_GAIN)
+  const tested = candidate?.map((a) => (a / peak) * WIGGLE_GAIN)
   const traces = Array.from({ length: WIGGLE_TRACES }, (_, k) => k)
   return {
     id,
     title,
+    color,
     weight,
     data: times.map((time, row) => {
       const entry: Row = { [TIME]: time }
@@ -96,6 +105,7 @@ export function wiggleTrack(
         entry[`trace${k}`] = k + scaled[row]!
         entry[`base${k}`] = k
         entry[`lobe${k}`] = k + Math.max(scaled[row]!, 0)
+        if (tested) entry[`test${k}`] = k + tested[row]!
       }
       return entry
     }),
@@ -103,6 +113,7 @@ export function wiggleTrack(
       { name: `trace${k}`, color },
       { name: `base${k}`, color: 'none' },
       { name: `lobe${k}`, color: 'none' },
+      ...(tested ? [{ name: `test${k}`, color: CANDIDATE_COLOR, dashed: true }] : []),
     ]),
     fills: fill ? traces.map((k) => ({ from: `lobe${k}`, to: `base${k}`, color })) : [],
     domain: [-1, WIGGLE_TRACES],
@@ -120,12 +131,20 @@ export function timeChange(view: TieView, time: number): number {
   return before + weight * (now[next]! - initial[next]! - before)
 }
 
-export function buildTracks(view: TieView, initial: TieView): Track[] {
+export function buildTracks(
+  view: TieView,
+  initial: TieView,
+  candidate: TieView | null = null,
+): Track[] {
   const samples = loggedSamples(view)
   const times = samples.map((i) => view.time_ms[i]!)
   const pick = (values: (number | null)[]) => samples.map((i) => values[i]!)
   const byTime = new Map(initial.time_ms.map((t, i) => [t, initial.synthetic[i]!]))
   const first = times.map((t) => byTime.get(t) ?? 0)
+  const tested =
+    candidate && candidate.time_ms.length === view.time_ms.length
+      ? pick(candidate.synthetic)
+      : undefined
   const peak = Math.max(...pick(view.seismic).map(Math.abs), 1e-6)
 
   return [
@@ -138,11 +157,43 @@ export function buildTracks(view: TieView, initial: TieView): Track[] {
     lineTrack('ai', 'Impedance', 100, times, [
       { name: 'AI', color: 'var(--color-log-impedance)', values: pick(view.ai) },
     ]),
-    wiggleTrack('seismic', 'Seismic', 190, times, pick(view.seismic), 'var(--color-seismic)', true, peak),
-    wiggleTrack('synthetic', 'Synthetic', 190, times, pick(view.synthetic), 'var(--color-synthetic)', false, peak),
-    wiggleTrack('initial', 'Initial synthetic', 190, times, first, 'var(--color-text-muted)', false, peak),
+    wiggleTrack(
+      'seismic',
+      'Seismic',
+      190,
+      times,
+      pick(view.seismic),
+      'var(--color-seismic)',
+      true,
+      peak,
+    ),
+    wiggleTrack(
+      'synthetic',
+      'Synthetic',
+      190,
+      times,
+      pick(view.synthetic),
+      'var(--color-synthetic)',
+      false,
+      peak,
+      tested,
+    ),
+    wiggleTrack(
+      'initial',
+      'Initial synthetic',
+      190,
+      times,
+      first,
+      'var(--color-text-muted)',
+      false,
+      peak,
+    ),
     lineTrack('tdr', 'TDR change (ms)', 110, times, [
-      { name: 'CHANGE', color: 'var(--color-residual)', values: times.map((t) => timeChange(view, t)) },
+      {
+        name: 'CHANGE',
+        color: 'var(--color-residual)',
+        values: times.map((t) => timeChange(view, t)),
+      },
     ]),
   ]
 }
@@ -179,7 +230,7 @@ export function toTemplate(
               data: track.data,
               curve_names: names,
               curve_colors: track.curves.map((c) => c.color),
-              curve_stroke_dasharray: names.map(() => '0'),
+              curve_stroke_dasharray: track.curves.map((c) => (c.dashed ? '5 3' : '0')),
               stroke_width: names.map(() => 1.2),
               stroke_linecap: names.map(() => 'round'),
               curve_units: names.map(() => ''),

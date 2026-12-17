@@ -4,6 +4,7 @@ import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { METRICS } from '@/constants/metrics'
 import type { Step } from '@/stores/tie'
 import type { Metrics } from '@/typings/tie'
+import { toolLabels } from '@/utils/agent'
 
 const props = defineProps<{ steps: Step[]; running: boolean; summary: string }>()
 
@@ -21,13 +22,6 @@ watch(
 
 const statusLabels = { kept: 'Kept', reverted: 'Reverted', blocked: 'Blocked by limit' }
 
-const toolLabels: Record<string, string> = {
-  suggest_bulk_shift: 'Looked for a time shift',
-  suggest_tie_points: 'Looked for stretch and squeeze points',
-}
-
-// NRMS stays in the bottom bar; these are the four a tie is judged by.
-const judged = METRICS.filter((metric) => metric.key !== 'nrms')
 const format = (metrics: Metrics, { key, digits, unit }: (typeof METRICS)[number]) =>
   `${metrics[key].toFixed(digits)}${unit}`
 
@@ -69,7 +63,7 @@ function title(step: Step): string {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="metric in judged" :key="metric.key">
+                  <tr v-for="metric in METRICS" :key="metric.key">
                     <th scope="row">{{ metric.label }}</th>
                     <td>{{ format(step.metrics_before, metric) }}</td>
                     <td>{{ format(step.metrics_after, metric) }}</td>

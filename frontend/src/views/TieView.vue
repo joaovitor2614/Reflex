@@ -1,62 +1,106 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { mdiMenu } from '@mdi/js'
+import { useDisplay } from 'vuetify'
 
 import AgentSteps from '@/components/AgentSteps.vue'
 import AppLogo from '@/components/AppLogo.vue'
+import AgentStatus from '@/components/AgentStatus.vue'
+import ChatPanel from '@/components/ChatPanel.vue'
+import AppSidebar from '@/components/AppSidebar.vue'
+import ImportDialog from '@/components/ImportDialog.vue'
 import LogTrack from '@/components/LogTrack.vue'
 import MetricsBar from '@/components/MetricsBar.vue'
 import TieControls from '@/components/TieControls.vue'
 import { useTieStore } from '@/stores/tie'
+import type { ImportKind } from '@/typings/tie'
 import { buildTracks } from '@/utils/tracks'
 
 const tie = useTieStore()
+const display = useDisplay()
+const menu = ref(display.lgAndUp.value)
+const importing = ref<ImportKind | null>(null)
 
 const tracks = computed(() =>
-  tie.view && tie.initialView ? buildTracks(tie.view, tie.initialView) : [],
+  tie.view && tie.initialView ? buildTracks(tie.view, tie.initialView, tie.candidate) : [],
 )
 
 onMounted(() => tie.load())
 </script>
 
 <template>
-  <div class="screen">
-    <header>
-      <div class="brand">
-        <AppLogo />
-        <h1>Reflex</h1>
-      </div>
-      <p v-if="tie.llm" class="llm" :class="{ off: !tie.llm.ready }" data-testid="llm-status">
-        {{ tie.llm.ready ? `Model: ${tie.llm.model}` : tie.llm.message }}
-      </p>
-    </header>
-    <main>
-      <TieControls />
-      <p v-if="tie.error" class="error" role="alert">{{ tie.error }}</p>
-      <div class="work">
-        <div class="plot" data-testid="logplot">
-          <p v-if="!tracks.length" class="empty">
-            Choose a well, its curves, a checkshot and a wavelet, then run the tie.
-          </p>
-          <div v-else class="tracks">
-            <LogTrack
-              v-for="(track, index) in tracks"
-              :key="track.id"
-              :track="track"
-              :show-axis="index === 0"
-              :data-testid="`track-${track.id}`"
+  <AppSidebar v-model="menu" :permanent="display.lgAndUp.value" @import="importing = $event" />
+  <ImportDialog :kind="importing" @close="importing = null" />
+  <v-main>
+    <div class="screen">
+      <header>
+        <div class="brand">
+          <v-btn
+            v-if="!display.lgAndUp.value"
+            class="menu"
+            variant="text"
+            :icon="mdiMenu"
+            aria-label="Open the menu"
+            @click="menu = !menu"
+          />
+          <AppLogo />
+          <h1>Reflex</h1>
+        </div>
+        <p v-if="tie.llm" class="llm" :class="{ off: !tie.llm.ready }" data-testid="llm-status">
+          {{ tie.llm.ready ? `Model: ${tie.llm.model}` : tie.llm.message }}
+        </p>
+      </header>
+      <div class="content">
+        <TieControls />
+        <p v-if="tie.error" class="error" role="alert">{{ tie.error }}</p>
+        <AgentStatus
+          v-if="tie.goal"
+          :goal="tie.goal"
+          :metrics="tie.view?.metrics ?? null"
+          :live="tie.live"
+          :running="tie.state === 'running'"
+          :iteration="tie.progress.iteration"
+          :stalled="tie.progress.stalled"
+          :outcome="tie.outcome"
+        />
+        <div class="work">
+          <div class="plot" data-testid="logplot">
+            <p v-if="!tracks.length" class="empty">
+              Import or choose a well, a seismic volume, a checkshot and a wavelet to see the tie.
+            </p>
+            <div v-else class="tracks">
+              <LogTrack
+                v-for="(track, index) in tracks"
+                :key="track.id"
+                :track="track"
+                :show-axis="index === 0"
+                :data-testid="`track-${track.id}`"
+              />
+            </div>
+          </div>
+          <div class="side">
+            <AgentSteps
+              :steps="tie.steps"
+              :running="tie.state === 'running'"
+              :summary="tie.summary"
+            />
+            <ChatPanel
+              :messages="tie.chat"
+              :enabled="tie.state === 'finished'"
+              :asking="tie.asking"
+              @ask="tie.ask"
             />
           </div>
         </div>
-        <AgentSteps :steps="tie.steps" :running="tie.state === 'running'" :summary="tie.summary" />
+        <MetricsBar
+          v-if="tie.view && tie.initialView"
+          :metrics="tie.view.metrics"
+          :initial="tie.initialView.metrics"
+          :download-run-id="tie.state === 'finished' ? tie.runId : null"
+        />
       </div>
-      <MetricsBar
-        v-if="tie.view && tie.initialView"
-        :metrics="tie.view.metrics"
-        :initial="tie.initialView.metrics"
-        :download-run-id="tie.state === 'finished' ? tie.runId : null"
-      />
-    </main>
-  </div>
+    </div>
+  </v-main>
 </template>
 
 <style scoped>
@@ -99,11 +143,14 @@ h1 {
   color: var(--color-danger);
 }
 
-main {
+/* The page's own padding; the layout's `v-main` keeps its own for the sidebar. */
+.content {
   display: flex;
   flex: 1;
+  padding: var(--space-6);
   flex-direction: column;
   gap: var(--space-4);
+  min-width: 0;
   min-height: 0;
 }
 
@@ -112,6 +159,13 @@ main {
   flex: 1;
   grid-template-columns: minmax(0, 1fr) var(--size-agent-panel);
   grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-4);
   min-height: 0;
 }
@@ -148,7 +202,11 @@ main {
 
   .work {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--size-plot-min) minmax(0, var(--size-plot-min));
+    grid-template-rows: var(--size-plot-min) auto;
+  }
+
+  .side {
+    grid-template-rows: var(--size-plot-min) auto;
   }
 }
 </style>

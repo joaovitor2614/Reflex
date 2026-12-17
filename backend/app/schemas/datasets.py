@@ -12,7 +12,11 @@ class WellDetail(BaseModel):
     checkshots: list[str]
 
 
-class CheckshotCreated(BaseModel):
+class Created(BaseModel):
+    id: str
+
+
+class SeismicSummary(BaseModel):
     id: str
 
 

@@ -15,6 +15,14 @@ class Checkshot:
 
 
 @dataclass(frozen=True)
+class SegyIndex:
+    """Where every trace of a volume is, in the coordinates of its trace headers."""
+
+    x: Array
+    y: Array
+
+
+@dataclass(frozen=True)
 class TieInputs:
     """Everything one tie needs. Logs are regularly sampled in depth."""
 
@@ -42,7 +50,6 @@ class Metrics:
     correlation: float
     lag_ms: float
     phase_deg: float
-    nrms: float
     velocity_change_pct: float
 
 

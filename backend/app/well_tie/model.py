@@ -94,12 +94,6 @@ def _residual_phase(seismic: Array, synthetic: Array) -> float:
     return float(angles[int(np.argmax(scores))])
 
 
-def _nrms(a: Array, b: Array) -> float:
-    a = a / (np.sqrt(np.mean(a**2)) or 1)
-    b = b / (np.sqrt(np.mean(b**2)) or 1)
-    return float(100 * np.sqrt(np.mean((a - b) ** 2)))
-
-
 def evaluate(inputs: TieInputs, state: TieState) -> Evaluation:
     twt = adjusted_twt(inputs, state)
     synthetic, ai = synthetic_trace(inputs, twt, state.phase_deg)
@@ -110,7 +104,6 @@ def evaluate(inputs: TieInputs, state: TieState) -> Evaluation:
         correlation=correlation(seismic, synthetic[window]),
         lag_ms=lag,
         phase_deg=_residual_phase(seismic, synthetic[window]),
-        nrms=_nrms(seismic, synthetic[window]),
         velocity_change_pct=velocity_change_pct(inputs, state),
     )
     return Evaluation(twt_ms=twt, synthetic=synthetic, ai=ai, metrics=metrics)

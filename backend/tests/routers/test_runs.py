@@ -2,6 +2,7 @@ import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import lasio
 import numpy as np
@@ -20,6 +21,7 @@ REQUEST = {
     "rhob_curve": "RHOB",
     "checkshot_id": "field",
     "wavelet_id": "ricker25_rot30",
+    "seismic_id": "synthetic",
 }
 
 
@@ -34,7 +36,9 @@ def client(data_dir: Path) -> Iterator[TestClient]:
         yield test_client
 
 
-def finish(client: TestClient, request: dict[str, str]) -> tuple[str, list[dict[str, object]]]:
+def finish(
+    client: TestClient, request: dict[str, str]
+) -> tuple[str, list[dict[str, Any]]]:  # Any: JSON
     run_id = client.post("/runs", json=request).json()["id"]
     for _ in range(100):
         if client.app.state.runs.get(run_id).done:  # type: ignore[attr-defined]
@@ -58,7 +62,18 @@ def test_streams_the_run_and_exports_files(
 ) -> None:
     run_id, events = finish(client, REQUEST)
 
-    assert [e["type"] for e in events] == ["started", "iteration", "finished"]
+    assert [e["type"] for e in events] == [
+        "started",
+        "thinking",
+        "proposal",
+        "candidate",
+        "iteration",
+        "thinking",
+        "proposal",  # the agent chooses to finish
+        "finished",
+    ]
+    assert events[0]["goal"]["target_correlation"] == 0.8
+    assert events[2]["args"] == {"shift_ms": 24}
 
     def export(name: str) -> Path:
         path = tmp_path / name
@@ -75,8 +90,18 @@ def test_streams_the_run_and_exports_files(
     upload = {"file": ("tied.txt", export("checkshot_tied.txt").read_bytes())}
     checkshot_id = client.post("/wells/WELL-02/checkshots", files=upload).json()["id"]
     repository = DatasetRepository(data_dir)
-    again = repository.tie_inputs("WELL-02", "DT", "RHOB", checkshot_id, "ricker25_rot30")
+    again = repository.tie_inputs(
+        "WELL-02", "DT", "RHOB", checkshot_id, "ricker25_rot30", "synthetic"
+    )
     np.testing.assert_allclose(again.initial_twt_ms, las["TWT"], atol=1.0)
+
+
+def test_preview_matches_the_view_the_run_starts_from(client: TestClient) -> None:
+    preview = client.get("/preview", params=REQUEST).json()
+
+    _, events = finish(client, REQUEST)
+
+    assert preview == events[0]["view"]
 
 
 def test_errors_are_explained(client: TestClient) -> None:
@@ -87,3 +112,42 @@ def test_errors_are_explained(client: TestClient) -> None:
     assert response.status_code == 422
     assert "header" in response.json()["detail"]
     assert client.get("/runs/unknown/events").status_code == 404
+
+
+def test_the_chat_explains_a_finished_tie_from_its_record(client: TestClient) -> None:
+    talker = FakeChat([None])
+    chats = iter([FakeChat([("apply_bulk_shift", {"shift_ms": 24})]), talker])
+    client.app.dependency_overrides[get_chat_factory] = lambda: lambda: next(chats)  # type: ignore[attr-defined]
+    run_id, _ = finish(client, REQUEST)
+    before = client.app.state.runs.get(run_id).session.metrics()  # type: ignore[attr-defined]
+
+    answer = client.post(
+        f"/runs/{run_id}/chat",
+        json={
+            "question": "Why did you shift?",
+            "history": [
+                {"role": "user", "content": "Hi"},
+                {"role": "assistant", "content": "Hello"},
+            ],
+        },
+    )
+
+    assert answer.status_code == 200
+    assert answer.json() == {"reply": "I would rather talk."}
+    system, *conversation = talker.seen[0]
+    assert "apply_bulk_shift" in system.content
+    assert '"shift_ms": 24' in system.content
+    assert [m.content for m in conversation] == ["Hi", "Hello", "Why did you shift?"]
+    assert client.app.state.runs.get(run_id).session.metrics() == before  # type: ignore[attr-defined]
+
+
+def test_the_chat_waits_for_the_tie_and_checks_the_question(client: TestClient) -> None:
+    assert client.post("/runs/missing/chat", json={"question": "Hi"}).status_code == 404
+    run_id, _ = finish(client, REQUEST)
+
+    assert client.post(f"/runs/{run_id}/chat", json={"question": ""}).status_code == 422
+    assert client.post(f"/runs/{run_id}/chat", json={"question": "x" * 1001}).status_code == 422
+    client.app.state.runs.get(run_id).session.status = None  # type: ignore[attr-defined]
+    busy = client.post(f"/runs/{run_id}/chat", json={"question": "Hi"})
+    assert busy.status_code == 409
+    assert "finished" in busy.json()["detail"]

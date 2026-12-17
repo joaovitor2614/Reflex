@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import ReflexError
-from app.routers import datasets, health, runs
+from app.routers import datasets, health, preview, runs
 from app.services.runs import RunService
 from app.settings.loader import get_settings
 
@@ -19,6 +19,7 @@ def create_app() -> FastAPI:
     application.add_exception_handler(ReflexError, reflex_error_handler)
     application.include_router(health.router)
     application.include_router(datasets.router)
+    application.include_router(preview.router)
     application.include_router(runs.router)
     return application
 

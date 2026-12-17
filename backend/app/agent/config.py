@@ -28,6 +28,8 @@ class Config:
 class Chat(Protocol):
     def bind_tools(self, tools: Sequence[Any]) -> Any: ...  # Any: LangChain runnable
 
+    def invoke(self, messages: Sequence[Any], /) -> Any: ...  # Any: LangChain message
+
 
 class AgentState(TypedDict):
     messages: Annotated[list[AnyMessage], add_messages]

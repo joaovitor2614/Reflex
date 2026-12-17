@@ -73,30 +73,37 @@ Numbers use tabular figures. Always show units (ms, m, m/s, degrees). Sentence c
 ```
 +--------------------------------------------------------------+
 | Reflex   Session / Well F03-4                    Run tie     |
-+--------------------------------------------+-----------------+
-| TWT | Sonic | Density | Seismic | Synth.   | Agent steps     |
-| ms  |       |         |  )      |  |       | 3 Stretch: kept |
-|  |  |  \    |   /     |  (      |  )       | 2 Shift: kept   |
-|  v  |  /    |   \     |  )      |  (       | 1 Wavelet       |
-+--------------------------------------------+-----------------+
++--------------------------------------------------------------+
+| Import >   | Agent: Testing time shift +12 ms (dashed line)  |
+|  Well      | Correlation | Lag | Iterations | Without gain     |
+|  SEG-Y     +--------------------------------+-----------------+
+|  Checkshot | TWT | Sonic | Seismic | Synth. | Agent steps     |
+|  Wavelet   |  |  |  \    |  )      |  |     | 2 Shift: kept   |
+|            |  v  |  /    |  (      |  )     +-----------------+
+|            |     |       |         |        | Ask about this  |
++------------+--------------------------------+-----------------+
 | Correlation   Lag (ms)   Phase (deg)   Velocity change (%)   |
 +--------------------------------------------------------------+
 ```
 
-Left aligned. Numeric columns right aligned. From 1200px the view fills the window and the tracks take all remaining width and height.
+Left aligned. Numeric columns right aligned. From 1200px the sidebar is permanent and the view fills the window; below it the sidebar is a drawer opened from the header. The tracks take all remaining width and height.
+
+The plot shows the tie as soon as the selection is complete (the preview needs no run). While the agent tests a change, the candidate synthetic is drawn dashed over the current one; it disappears when the step is decided.
 
 ## Components
 
-Implemented so far: controls (`TieControls`), tracks (`LogTrack`), agent steps (`AgentSteps`), metrics (`MetricsBar`). Build the others when a feature needs them. Interactive ones have hover, focus-visible and disabled states.
+Implemented so far: sidebar (`AppSidebar`), import dialog (`ImportDialog`), controls (`TieControls`), tracks (`LogTrack`), agent status (`AgentStatus`), agent steps (`AgentSteps`), chat (`ChatPanel`), metrics (`MetricsBar`). Build the others when a feature needs them. Interactive ones have hover, focus-visible and disabled states.
 
 | Component | Variants and states | Rules |
 |---|---|---|
 | Button | primary, secondary, quiet; loading | One primary per view. Label says the action: "Run tie" |
 | Field | text, number, select, file; error | Visible label, unit beside the value, error says how to fix |
-| File upload | idle, rejected | Icon button beside the field it fills; tooltip and accessible name list the accepted format |
+| Import dialog | idle, uploading, processing, rejected | Opened from the sidebar, one per file kind; says the accepted format and size; progress bar with a percentage, then "Indexing…" for SEG-Y; a rejection stays in the dialog with the line and the reason |
 | Download | | Icon plus the file's name and format |
 | Metric | value, change from previous | Always with unit; change shows a sign, not just color |
 | Track | log, seismic, synthetic, wavelet, TDR | Header with name, unit and scale ends (none for wiggles); frame marks the limits; shared time axis |
+| Agent status | thinking, chose, testing, ended | One sentence on what the agent is doing, with the Reflex mark; correlation and lag against the goal, iterations and stalled count; says "Goal not met" when it is not; states that the code computes the numbers |
+| Chat | locked, ready, asking | Locked with the reason until the run finishes; the Reflex mark is the agent's avatar; example questions until the first one; read only |
 | Agent step | running, kept, reverted, blocked by limit, needs input | Ordered list (it is a real sequence); collapsed to title and status; expands to reason and metrics |
 | Banner | info, warning, error | Text plus icon; no auto-dismiss for errors |
 | Empty state | | Says what to do next: "Upload a well log to start" |

@@ -47,7 +47,3 @@ a:hover {
   outline: var(--focus-ring-width) solid var(--color-focus);
   outline-offset: 2px;
 }
-
-main {
-  padding: var(--space-6);
-}

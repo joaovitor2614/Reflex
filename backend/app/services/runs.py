@@ -6,12 +6,13 @@ from collections.abc import Callable
 
 from loguru import logger
 
+from app.agent.chat import explain
 from app.agent.config import Chat, Config, Event
 from app.agent.graph import run_agent
 from app.agent.session import TieSession
 from app.core.exceptions import ConflictError, NotFoundError
 from app.repositories.datasets import DatasetRepository
-from app.schemas.runs import RunRequest
+from app.schemas.runs import ChatReply, ChatRequest, RunRequest
 from app.services.config import Run
 
 MAX_KEPT_RUNS = 20
@@ -38,6 +39,7 @@ class RunService:
                 request.rhob_curve,
                 request.checkshot_id,
                 request.wavelet_id,
+                request.seismic_id,
             )
             chat = chat_factory()
             events: list[Event] = []
@@ -45,7 +47,7 @@ class RunService:
             run = Run(
                 id=uuid.uuid4().hex,
                 well_id=request.well_id,
-                position=repository.position(repository.logs(request.well_id)),
+                position=repository.position(request.well_id),
                 session=session,
                 events=events,
             )
@@ -69,6 +71,21 @@ class RunService:
             )
         finally:
             run.done = True
+
+    def ask(self, run_id: str, request: ChatRequest, chat_factory: Callable[[], Chat]) -> ChatReply:
+        run = self.get(run_id)
+        if not run.done or run.session.status is None:
+            raise ConflictError("The chat opens when the tie has finished.")
+        chat = chat_factory()
+        history = [(m.role, m.content) for m in request.history]
+        try:
+            reply = explain(run.session, history, request.question, chat)
+        except Exception as error:  # the model is another process: say what to check
+            logger.exception("Chat about run {} failed", run_id)
+            raise ConflictError(
+                f"The model did not answer ({type(error).__name__}). Check LM Studio."
+            ) from error
+        return ChatReply(reply=reply or "The model gave no answer. Try asking again.")
 
     def get(self, run_id: str) -> Run:
         if run_id not in self.runs:

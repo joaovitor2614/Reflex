@@ -44,7 +44,7 @@ watch([() => props.track, size], draw, { flush: 'post' })
     }"
   >
     <figcaption :style="{ paddingLeft: `${left}px`, paddingRight: `${TRACK_MARGIN.right}px` }">
-      <span class="title">{{ track.title }}</span>
+      <span class="title" :style="{ color: track.color }">{{ track.title }}</span>
       <span class="limits" data-testid="limits">
         <template v-if="track.limits">
           <span>{{ format(track.limits[0]) }}</span>

@@ -1,11 +1,17 @@
-import type { Metrics, TieView } from '@/typings/tie'
+import type { Goal, Metrics, TieView } from '@/typings/tie'
 
 export const metrics: Metrics = {
   correlation: 0.42,
   lag_ms: 12,
   phase_deg: 5,
-  nrms: 90,
   velocity_change_pct: 0,
+}
+
+export const goal: Goal = {
+  target_correlation: 0.8,
+  target_lag_ms: 4,
+  max_iterations: 15,
+  max_stalled: 3,
 }
 
 export const view: TieView = {

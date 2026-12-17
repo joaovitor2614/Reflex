@@ -48,7 +48,11 @@ def _trace_csv(inputs: TieInputs, evaluation: Evaluation) -> str:
 
 
 def export_file(
-    name: str, well_id: str, position: tuple[int, int], inputs: TieInputs, evaluation: Evaluation
+    name: str,
+    well_id: str,
+    position: tuple[float, float],
+    inputs: TieInputs,
+    evaluation: Evaluation,
 ) -> bytes:
     if name == "checkshot_tied.txt":
         return _checkshot(well_id, inputs, evaluation).encode()

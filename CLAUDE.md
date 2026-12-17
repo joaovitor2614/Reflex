@@ -32,7 +32,7 @@ All code, comments, commit messages, identifiers and UI text in English. The spe
 5. `data/truth/` is for tests only; the application never reads it.
 6. The LLM is local. Do not send seismic or well data to external services.
 7. Tools stay few, flat and well typed; the local model is weak at complex arguments.
-8. Out of scope for v1: real data, deviated wells, multi-well, pre-stack, auth, database, MCP.
+8. Out of scope for v1: deviated wells, multi-well, pre-stack, auth, database, MCP. Real data is in scope; it is imported at runtime, and real files never enter the repo or its tests.
 
 ## Workflow
 

@@ -3,6 +3,8 @@
 from dataclasses import asdict
 from typing import Any
 
+from langchain_core.messages import AnyMessage
+
 from app.agent import tools
 from app.agent.config import (
     ApplyBulkShift,
@@ -36,6 +38,8 @@ class TieSession:
         self.turns = 0
         self.status: str | None = None
         self.summary = ""
+        # What the agent and its tools said, kept for the chat that explains the tie.
+        self.messages: list[AnyMessage] = []
 
     def metrics(self) -> dict[str, float]:
         return {k: round(v, 3) for k, v in asdict(self.evaluation.metrics).items()}
@@ -46,6 +50,16 @@ class TieSession:
             metrics.correlation >= self.config.target_correlation
             and abs(metrics.lag_ms) <= self.config.target_lag_ms
         )
+
+    def goal(self) -> Event:
+        """What the agent is working towards, for the browser to show progress against."""
+        config = self.config
+        return {
+            "target_correlation": config.target_correlation,
+            "target_lag_ms": config.target_lag_ms,
+            "max_iterations": config.max_iterations,
+            "max_stalled": config.max_stalled,
+        }
 
     def stop(self, status: str, summary: str = "") -> None:
         self.status = self.status or status
@@ -65,6 +79,15 @@ class TieSession:
         except InvalidInputError as error:
             return {"error": self.fail(str(error))}
         self.failures = 0
+        # Said before it is done, so the browser can show what the agent chose.
+        self.emit(
+            {
+                "type": "proposal",
+                "name": name,
+                "reason": args.reason,
+                "args": args.model_dump(exclude={"reason"}),
+            }
+        )
 
         if isinstance(args, Finish):
             self.stop("finished", args.summary)
@@ -108,6 +131,10 @@ class TieSession:
             status = "blocked"
         else:
             result = model.evaluate(self.inputs, candidate)
+            # The change as it would be, before it is kept or undone.
+            self.emit(
+                {"type": "candidate", "label": label, "view": build_view(self.inputs, result)}
+            )
             gain = result.metrics.correlation - self.evaluation.metrics.correlation
             closer = abs(result.metrics.lag_ms) < abs(self.evaluation.metrics.lag_ms)
             if gain > MIN_GAIN or (gain >= -MIN_GAIN and closer):
@@ -132,6 +159,7 @@ class TieSession:
                 "action": label,
                 "reason": reason,
                 "view": view,
+                "stalled": self.stalled,
                 **outcome,
             }
         )

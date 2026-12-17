@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from app.agent.config import Chat
 from app.repositories.datasets import DatasetRepository
 from app.routers.deps import get_chat_factory, get_repository, get_runs
-from app.schemas.runs import RunCreated, RunRequest
+from app.schemas.runs import ChatReply, ChatRequest, RunCreated, RunRequest
 from app.services.config import Run
 from app.services.exports import export_file
 from app.services.runs import RunService
@@ -65,6 +65,16 @@ async def events(
 def stop_run(run_id: str, runs: RunService = Depends(get_runs)) -> RunCreated:
     runs.get(run_id).cancel.set()
     return RunCreated(id=run_id)
+
+
+@router.post("/{run_id}/chat")
+def chat(
+    run_id: str,
+    request: ChatRequest,
+    runs: RunService = Depends(get_runs),
+    chat_factory: Callable[[], Chat] = Depends(get_chat_factory),
+) -> ChatReply:
+    return runs.ask(run_id, request, chat_factory)
 
 
 @router.get("/{run_id}/exports/{name}")
