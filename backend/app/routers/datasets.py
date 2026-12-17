@@ -23,8 +23,11 @@ from app.schemas.datasets import (
 from app.settings.config import Settings
 from app.settings.loader import get_settings
 from app.well_tie import io
+from app.well_tie.config import Delimiter, TextFormat
 
 router = APIRouter(tags=["datasets"])
+
+MAX_SKIP_LINES = 10_000
 
 Repository = Annotated[DatasetRepository, Depends(get_repository)]
 
@@ -63,9 +66,18 @@ def upload_checkshot(
     repository: Repository,
     owt: Annotated[bool, Form()] = False,
     tvdss: Annotated[bool, Form()] = False,
+    delimiter: Annotated[Delimiter, Form()] = "auto",
+    skip_lines: Annotated[int, Form(ge=0, le=MAX_SKIP_LINES)] = 0,
 ) -> Created:
     content = file.file.read(MAX_CHECKSHOT_BYTES + 1)
-    name = repository.save_checkshot(well_id, file.filename or "", content, owt=owt, tvdss=tvdss)
+    name = repository.save_checkshot(
+        well_id,
+        file.filename or "",
+        content,
+        owt=owt,
+        tvdss=tvdss,
+        text_format=TextFormat(delimiter, skip_lines),
+    )
     return Created(id=name)
 
 
@@ -100,9 +112,15 @@ def list_wavelets(repository: Repository) -> list[Wavelet]:
 
 
 @router.post("/wavelets", status_code=201)
-def import_wavelet(file: UploadFile, repository: Repository) -> Created:
+def import_wavelet(
+    file: UploadFile,
+    repository: Repository,
+    delimiter: Annotated[Delimiter, Form()] = "auto",
+    skip_lines: Annotated[int, Form(ge=0, le=MAX_SKIP_LINES)] = 0,
+) -> Created:
     content = file.file.read(MAX_WAVELET_BYTES + 1)
-    return Created(id=repository.save_wavelet(file.filename or "", content))
+    saved = repository.save_wavelet(file.filename or "", content, TextFormat(delimiter, skip_lines))
+    return Created(id=saved)
 
 
 @router.get("/llm/status")

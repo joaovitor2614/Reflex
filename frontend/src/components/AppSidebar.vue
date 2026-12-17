@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { mdiTrayArrowUp } from '@mdi/js'
-
 import { IMPORTS } from '@/constants/imports'
 import type { ImportKind } from '@/typings/tie'
 
-defineProps<{ permanent: boolean }>()
+const props = defineProps<{ permanent: boolean }>()
 const open = defineModel<boolean>({ default: true })
 const emit = defineEmits<{ import: [kind: ImportKind] }>()
 
-const opened = ref(['import'])
-
 function choose(kind: ImportKind) {
   emit('import', kind)
-  open.value = false
+  // An overlay drawer would sit behind the dialog; a permanent one stays where it is.
+  if (!props.permanent) open.value = false
 }
 </script>
 
@@ -25,20 +21,15 @@ function choose(kind: ImportKind) {
     width="256"
     aria-label="Main menu"
   >
-    <v-list v-model:opened="opened" nav density="compact">
-      <v-list-group value="import">
-        <template #activator="{ props }">
-          <v-list-item v-bind="props" :prepend-icon="mdiTrayArrowUp" title="Import" />
-        </template>
-        <v-list-item
-          v-for="item in IMPORTS"
-          :key="item.kind"
-          :prepend-icon="item.icon"
-          :title="item.label"
-          :data-testid="`import-${item.kind}`"
-          @click="choose(item.kind)"
-        />
-      </v-list-group>
+    <v-list nav density="compact">
+      <v-list-item
+        v-for="item in IMPORTS"
+        :key="item.kind"
+        :prepend-icon="item.icon"
+        :title="`Import ${item.label}`"
+        :data-testid="`import-${item.kind}`"
+        @click="choose(item.kind)"
+      />
     </v-list>
   </v-navigation-drawer>
 </template>

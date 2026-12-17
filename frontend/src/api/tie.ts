@@ -94,19 +94,28 @@ export const importWell = (file: File, { x, y }: ImportOptions, onProgress: OnPr
 export const importSeismic = (file: File, onProgress: OnProgress) =>
   upload('PUT', `/seismic/${segment(file.name)}`, file, onProgress)
 
-export const importWavelet = (file: File, onProgress: OnProgress) =>
-  upload('POST', '/wavelets', form(file), onProgress)
+const layout = ({ delimiter, skipLines }: ImportOptions) => ({
+  delimiter: delimiter ?? 'auto',
+  skip_lines: String(skipLines ?? 0),
+})
+
+export const importWavelet = (file: File, options: ImportOptions, onProgress: OnProgress) =>
+  upload('POST', '/wavelets', form(file, layout(options)), onProgress)
 
 export const importCheckshot = (
   wellId: string,
   file: File,
-  { owt, tvdss }: ImportOptions,
+  options: ImportOptions,
   onProgress: OnProgress,
 ) =>
   upload(
     'POST',
     `/wells/${segment(wellId)}/checkshots`,
-    form(file, { owt: String(owt ?? false), tvdss: String(tvdss ?? false) }),
+    form(file, {
+      owt: String(options.owt ?? false),
+      tvdss: String(options.tvdss ?? false),
+      ...layout(options),
+    }),
     onProgress,
   )
 

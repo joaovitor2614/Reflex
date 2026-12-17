@@ -16,7 +16,14 @@ import numpy as np
 
 from app.core.exceptions import InvalidInputError, NotFoundError, PayloadTooLargeError
 from app.well_tie import io, tdr, wavelets
-from app.well_tie.config import Array, Checkshot, SegyIndex, TieInputs
+from app.well_tie.config import (
+    DEFAULT_TEXT_FORMAT,
+    Array,
+    Checkshot,
+    SegyIndex,
+    TextFormat,
+    TieInputs,
+)
 
 MAX_LAS_BYTES = 100 * 1024**2
 MAX_CHECKSHOT_BYTES = 5_000_000
@@ -120,6 +127,7 @@ class DatasetRepository:
         *,
         owt: bool = False,
         tvdss: bool = False,
+        text_format: TextFormat = DEFAULT_TEXT_FORMAT,
     ) -> str:
         if not filename.lower().endswith((".txt", ".las")):
             raise InvalidInputError("The checkshot must be a .txt or .las file.")
@@ -133,7 +141,9 @@ class DatasetRepository:
                     "The well has no KB elevation (EKB or KB) to convert TVDSS to MD."
                 )
             kb = found
-        shots = io.parse_checkshot(text, self._md_range(las), owt=owt, kb_m=kb)
+        shots = io.parse_checkshot(
+            text, self._md_range(las), owt=owt, kb_m=kb, text_format=text_format
+        )
         name = _unique(_stem(filename, "checkshot"), set(self.checkshot_ids(well_id)))
         (self._well_dir(well_id) / "checkshots" / f"{name}.txt").write_text(
             io.format_checkshot(well_id, shots.md_m, shots.twt_ms), "utf-8"
@@ -203,15 +213,19 @@ class DatasetRepository:
         imported = [(p.stem, p.stem) for p in self._imported_wavelets()]
         return [(spec.id, spec.name) for spec in wavelets.SPECS] + imported
 
-    def save_wavelet(self, filename: str, content: bytes) -> str:
+    def save_wavelet(
+        self, filename: str, content: bytes, text_format: TextFormat = DEFAULT_TEXT_FORMAT
+    ) -> str:
         if not filename.lower().endswith(".txt"):
             raise InvalidInputError("The wavelet must be a .txt file.")
         text = _text(content, "wavelet", MAX_WAVELET_BYTES)
-        io.parse_wavelet(text)
+        time_ms, amplitude = io.parse_wavelet(text, text_format)
         taken = {wavelet_id for wavelet_id, _ in self.wavelet_names()}
         name = _unique(_stem(filename, "wavelet"), taken)
         (self.root / "wavelets").mkdir(parents=True, exist_ok=True)
-        (self.root / "wavelets" / f"{name}.txt").write_text(text, "utf-8")
+        (self.root / "wavelets" / f"{name}.txt").write_text(
+            io.format_wavelet(time_ms, amplitude), "utf-8"
+        )
         return name
 
     def wavelet(self, wavelet_id: str) -> tuple[Array, Array]:

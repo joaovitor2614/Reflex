@@ -27,3 +27,13 @@ export function parseCoordinates(x: string, y: string): { x?: number; y?: number
   }
   return { ...parsed, error: '' }
 }
+
+/** Lines to skip: a whole number from 0. Empty means none. */
+export function parseSkipLines(text: string): { value: number; error: string } {
+  if (!text.trim()) return { value: 0, error: '' }
+  const value = Number(text)
+  if (!Number.isInteger(value) || value < 0) {
+    return { value: 0, error: 'Lines to skip must be a whole number, 0 or more.' }
+  }
+  return { value, error: '' }
+}

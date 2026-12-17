@@ -147,3 +147,38 @@ def test_an_imported_wavelet_is_listed_and_adapts_to_the_seismic(
     assert len(inputs.wavelet) % 2 == 1
     assert inputs.wavelet.argmax() == len(inputs.wavelet) // 2
     assert re.fullmatch(r"[A-Za-z0-9_-]+", created.json()["id"])
+
+
+def test_a_wavelet_with_its_own_layout_is_imported_and_stored_normalised(
+    client: TestClient, repository: DatasetRepository
+) -> None:
+    # Seconds, a title line, a header and semicolons: nothing like the default layout.
+    text = "Study wavelet\ntime;amplitude\n" + "\n".join(
+        f"{0.003 * (i - 10):.3f};{1 - abs(i - 10) / 10:.4f}" for i in range(21)
+    )
+
+    created = client.post(
+        "/wavelets",
+        files={"file": ("study.txt", text.encode())},
+        data={"delimiter": "semicolon", "skip_lines": "1"},
+    )
+
+    assert created.status_code == 201
+    stored = next(w for w in client.get("/wavelets").json() if w["id"] == "study")
+    assert stored["time_ms"][0] == -30
+    assert stored["time_ms"][-1] == 30
+    assert max(stored["samples"]) == 1
+    wrong = client.post(
+        "/wavelets",
+        files={"file": ("study.txt", text.encode())},
+        data={"delimiter": "tab", "skip_lines": "1"},
+    )
+    assert wrong.status_code == 422
+    assert "Line 3" in wrong.json()["detail"]
+
+
+def test_an_unknown_delimiter_or_a_negative_skip_is_refused(client: TestClient) -> None:
+    file = {"file": ("w.txt", b"0,1\n3,1\n6,1\n9,1\n12,1\n")}
+
+    assert client.post("/wavelets", files=file, data={"delimiter": "pipe"}).status_code == 422
+    assert client.post("/wavelets", files=file, data={"skip_lines": "-1"}).status_code == 422

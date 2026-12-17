@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { mdiChartLine, mdiChartTimelineVariant, mdiFileExcelOutline, mdiWaveform } from '@mdi/js'
+import { computed, ref } from 'vue'
+import { mdiTrayArrowDown } from '@mdi/js'
 
-import { exportUrl } from '@/api/tie'
+import ExportDialog from '@/components/ExportDialog.vue'
 import { METRICS } from '@/constants/metrics'
 import type { Metrics } from '@/typings/tie'
 
@@ -19,12 +19,7 @@ const items = computed(() =>
   })),
 )
 
-const files = [
-  { name: 'checkshot_tied.txt', label: 'Tied checkshot', icon: mdiChartTimelineVariant },
-  { name: 'logs_tied.las', label: 'Tied logs (LAS)', icon: mdiChartLine },
-  { name: 'seismic_trace.csv', label: 'Trace (CSV)', icon: mdiFileExcelOutline },
-  { name: 'seismic_trace.sgy', label: 'Trace (SEG-Y)', icon: mdiWaveform },
-]
+const exporting = ref(false)
 </script>
 
 <template>
@@ -36,17 +31,12 @@ const files = [
         <dd class="change">{{ item.change }} from start</dd>
       </div>
     </dl>
-    <nav v-if="downloadRunId" aria-label="Downloads">
-      <v-btn
-        v-for="file in files"
-        :key="file.name"
-        :href="exportUrl(downloadRunId, file.name)"
-        :prepend-icon="file.icon"
-        download
-      >
-        {{ file.label }}
+    <template v-if="downloadRunId">
+      <v-btn :prepend-icon="mdiTrayArrowDown" data-testid="export-open" @click="exporting = true">
+        Export
       </v-btn>
-    </nav>
+      <ExportDialog v-model="exporting" :run-id="downloadRunId" />
+    </template>
   </footer>
 </template>
 
@@ -83,11 +73,5 @@ dd {
 dd:not(.change) {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-strong);
-}
-
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 </style>

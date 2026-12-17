@@ -19,8 +19,8 @@ class Config:
     limits: Limits = Limits()
     target_correlation: float = 0.80
     target_lag_ms: float = 4.0
-    max_iterations: int = 15
-    max_stalled: int = 3
+    max_iterations: int = 45
+    max_stalled: int = 10
     max_failures: int = 3
     max_turns: int = 40
 

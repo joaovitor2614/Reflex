@@ -1,6 +1,6 @@
 import { mdiChartTimelineVariant, mdiCubeOutline, mdiFileChartOutline, mdiSineWave } from '@mdi/js'
 
-import type { ImportKind } from '@/typings/tie'
+import type { Delimiter, ImportKind } from '@/typings/tie'
 
 export interface ImportSpec {
   kind: ImportKind
@@ -10,6 +10,8 @@ export interface ImportSpec {
   extensions: string[]
   maxBytes: number
   icon: string
+  /** A text file with columns, so the user can choose its delimiter and lines to skip. */
+  delimited: boolean
 }
 
 /** The sizes match the backend limits. */
@@ -22,6 +24,7 @@ export const IMPORTS: ImportSpec[] = [
     extensions: ['.las'],
     maxBytes: 100 * 1024 ** 2,
     icon: mdiFileChartOutline,
+    delimited: false,
   },
   {
     kind: 'seismic',
@@ -31,6 +34,7 @@ export const IMPORTS: ImportSpec[] = [
     extensions: ['.sgy', '.segy'],
     maxBytes: 2 * 1024 ** 3,
     icon: mdiCubeOutline,
+    delimited: false,
   },
   {
     kind: 'checkshot',
@@ -40,6 +44,7 @@ export const IMPORTS: ImportSpec[] = [
     extensions: ['.txt', '.las'],
     maxBytes: 5_000_000,
     icon: mdiChartTimelineVariant,
+    delimited: true,
   },
   {
     kind: 'wavelet',
@@ -49,5 +54,14 @@ export const IMPORTS: ImportSpec[] = [
     extensions: ['.txt'],
     maxBytes: 1_000_000,
     icon: mdiSineWave,
+    delimited: true,
   },
+]
+
+export const DELIMITERS: { value: Delimiter; title: string }[] = [
+  { value: 'auto', title: 'Automatic' },
+  { value: 'tab', title: 'Tab' },
+  { value: 'space', title: 'Space' },
+  { value: 'comma', title: 'Comma' },
+  { value: 'semicolon', title: 'Semicolon' },
 ]

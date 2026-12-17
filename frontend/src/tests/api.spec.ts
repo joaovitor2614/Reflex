@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { importSeismic } from '@/api/tie'
+import { importCheckshot, importWavelet, importSeismic } from '@/api/tie'
 import type { UploadProgress } from '@/typings/tie'
 
 class FakeXhr {
@@ -64,5 +64,31 @@ describe('uploads', () => {
     FakeXhr.last.finish(413, '{"detail":"The seismic volume is larger than 2 GB."}')
 
     await expect(result).rejects.toThrow('The seismic volume is larger than 2 GB.')
+  })
+
+  it('sends the delimiter and the lines to skip with a wavelet, and defaults them', async () => {
+    vi.stubGlobal('XMLHttpRequest', FakeXhr)
+
+    void importWavelet(new File(['x'], 'w.txt'), { delimiter: 'semicolon', skipLines: 2 }, () => {})
+    const chosen = FakeXhr.last.body as FormData
+    void importWavelet(new File(['x'], 'w.txt'), {}, () => {})
+    const defaults = FakeXhr.last.body as FormData
+
+    expect([chosen.get('delimiter'), chosen.get('skip_lines')]).toEqual(['semicolon', '2'])
+    expect([defaults.get('delimiter'), defaults.get('skip_lines')]).toEqual(['auto', '0'])
+  })
+
+  it('sends the same layout with a checkshot, next to its own options', () => {
+    vi.stubGlobal('XMLHttpRequest', FakeXhr)
+
+    void importCheckshot('W 1', new File(['x'], 't.txt'), { owt: true, delimiter: 'tab' }, () => {})
+    const body = FakeXhr.last.body as FormData
+
+    expect(FakeXhr.last.url).toBe('/api/wells/W%201/checkshots')
+    expect([body.get('owt'), body.get('delimiter'), body.get('skip_lines')]).toEqual([
+      'true',
+      'tab',
+      '0',
+    ])
   })
 })

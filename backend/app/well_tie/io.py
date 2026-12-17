@@ -10,7 +10,13 @@ import segyio
 from scipy.spatial import cKDTree
 
 from app.core.exceptions import InvalidInputError
-from app.well_tie.config import Array, Checkshot, SegyIndex
+from app.well_tie.config import (
+    DEFAULT_TEXT_FORMAT,
+    Array,
+    Checkshot,
+    SegyIndex,
+    TextFormat,
+)
 
 FEET_PER_METRE = 3.28084
 CHECKSHOT_COLUMNS = ["MD_M", "TWT_MS"]
@@ -33,6 +39,7 @@ SEGY_HEADER_BYTES = 3600
 SEGY_TRACE_HEADER_BYTES = 240
 SEGY_BYTES_PER_SAMPLE = {1: 4, 2: 4, 3: 2, 5: 4, 8: 1}  # by data format code
 MIN_WAVELET_SAMPLES = 5
+DELIMITERS = {"tab": "\t", "comma": ",", "semicolon": ";"}
 SPACING_SAMPLE = 2000
 SPACING_TOLERANCE = 2.0
 
@@ -113,11 +120,24 @@ def _validate_rows(rows: list[tuple[int, float, float]], where: str) -> None:
             raise InvalidInputError(f"{where} {number}: MD and TWT must both increase.")
 
 
-def _text_rows(text: str) -> list[tuple[int, float, float]]:
-    header_seen = False
+def _fields(line: str, text_format: TextFormat) -> list[str]:
+    """The values of one line, without its `#` comment."""
+    content = line.split("#", 1)[0]
+    if text_format.delimiter == "auto":
+        return content.replace(",", " ").replace(";", " ").split()
+    if text_format.delimiter == "space":
+        return content.split()
+    return [f.strip() for f in content.split(DELIMITERS[text_format.delimiter]) if f.strip()]
+
+
+def _text_rows(text: str, text_format: TextFormat) -> list[tuple[int, float, float]]:
+    # Skipped lines are expected to hold the header, so it is only required when none are skipped.
+    header_seen = text_format.skip_lines > 0
     rows: list[tuple[int, float, float]] = []
     for number, line in enumerate(text.splitlines(), start=1):
-        fields = line.split("#", 1)[0].split()
+        if number <= text_format.skip_lines:
+            continue
+        fields = _fields(line, text_format)
         if not fields:
             continue
         if not header_seen:
@@ -163,15 +183,20 @@ def _las_rows(text: str) -> list[tuple[int, float, float]]:
 
 
 def parse_checkshot(
-    text: str, md_range: tuple[float, float], *, owt: bool = False, kb_m: float = 0.0
+    text: str,
+    md_range: tuple[float, float],
+    *,
+    owt: bool = False,
+    kb_m: float = 0.0,
+    text_format: TextFormat = DEFAULT_TEXT_FORMAT,
 ) -> Checkshot:
     """A checkshot as MD in metres and two-way time in ms, inside the logged interval.
 
     `owt` doubles the time; `kb_m` is added to the depth, to turn TVDSS into MD.
-    Points outside the logged interval are dropped.
+    Points outside the logged interval are dropped. `text_format` applies to a text file, not a LAS.
     """
     is_las = re.search(r"^\s*~V", text, flags=re.MULTILINE | re.IGNORECASE) is not None
-    rows = _las_rows(text) if is_las else _text_rows(text)
+    rows = _las_rows(text) if is_las else _text_rows(text, text_format)
     factor = 2.0 if owt else 1.0
     points = [(md + kb_m, twt * factor) for _, md, twt in rows]
     inside = [(md, twt) for md, twt in points if md_range[0] <= md <= md_range[1]]
@@ -190,13 +215,15 @@ def format_checkshot(well_id: str, md_m: Array, twt_ms: Array) -> str:
     return "\n".join(lines) + "\n"
 
 
-def parse_wavelet(text: str) -> tuple[Array, Array]:
+def parse_wavelet(text: str, text_format: TextFormat = DEFAULT_TEXT_FORMAT) -> tuple[Array, Array]:
     """Time in ms and amplitude from two columns, with or without a header line."""
     times: list[float] = []
     amplitudes: list[float] = []
     header_skipped = False
     for number, line in enumerate(text.splitlines(), start=1):
-        fields = line.split("#", 1)[0].replace(",", " ").split()
+        if number <= text_format.skip_lines:
+            continue
+        fields = _fields(line, text_format)
         if not fields:
             continue
         try:
@@ -222,6 +249,13 @@ def parse_wavelet(text: str) -> tuple[Array, Array]:
     if np.max(np.abs(time)) < 1:  # seconds
         time = time * 1000
     return time, np.array(amplitudes)
+
+
+def format_wavelet(time_ms: Array, amplitude: Array) -> str:
+    """The wavelet as it is stored: comma separated, time in ms, whatever the file looked like."""
+    lines = ["time_ms,amplitude"]
+    lines += [f"{round(float(t), 6)},{float(a)!r}" for t, a in zip(time_ms, amplitude, strict=True)]
+    return "\n".join(lines) + "\n"
 
 
 def resample_wavelet(time_ms: Array, amplitude: Array, step_ms: float) -> Array:

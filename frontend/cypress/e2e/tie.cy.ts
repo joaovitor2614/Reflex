@@ -63,6 +63,18 @@ describe('Tie screen', () => {
     cy.get('main').should('have.length', 1)
   })
 
+  it('keeps the sidebar after an import and toggles it from the header', () => {
+    cy.get('[data-testid="import-wavelet"]').click()
+    cy.get('[data-testid="import-dialog"]').should('be.visible')
+    cy.contains('button', 'Cancel').click()
+    cy.get('.v-navigation-drawer').should('have.class', 'v-navigation-drawer--active')
+
+    cy.get('[data-testid="menu-toggle"]').click()
+    cy.get('.v-navigation-drawer').should('not.have.class', 'v-navigation-drawer--active')
+    cy.get('[data-testid="menu-toggle"]').click()
+    cy.get('.v-navigation-drawer').should('have.class', 'v-navigation-drawer--active')
+  })
+
   it('shows the logs and the first synthetic before any run', () => {
     cy.get('[data-testid="track-dt"] svg.components').should('exist')
     cy.get('[data-testid="track-synthetic"] svg.components').should('exist')
@@ -84,6 +96,7 @@ describe('Tie screen', () => {
     cy.get('[data-testid="meter-iterations"]').should('contain', '1 of 15')
     cy.get('[data-testid="track-seismic"] path.area').should('have.length', 5)
     cy.get('[data-testid="track-synthetic"] path.area').should('not.exist')
+    cy.get('[data-testid="export-open"]').click()
     cy.contains('a', 'Tied checkshot').should(
       'have.attr',
       'href',
@@ -124,6 +137,40 @@ describe('Tie screen', () => {
     cy.get('[data-testid="logplot"] > div').should(($tracks) => {
       assert.equal($tracks[0]!.scrollWidth, $tracks[0]!.clientWidth)
     })
+  })
+
+  it('sends the delimiter and the lines to skip when importing a wavelet', () => {
+    cy.intercept('POST', '/api/wavelets', { statusCode: 201, body: { id: 'study' } }).as('wavelet')
+    cy.intercept('GET', '/api/wavelets', []).as('wavelets')
+
+    cy.get('[data-testid="import-wavelet"]').click()
+    cy.get('[data-testid="import-delimiter"]').click()
+    cy.contains('.v-list-item', 'Comma').click()
+    cy.get('[data-testid="import-skip"] input').clear()
+    cy.get('[data-testid="import-skip"] input').type('1')
+    cy.get('[data-testid="import-file"]').selectFile(
+      {
+        contents: Cypress.Buffer.from('Study wavelet\ntime,amplitude\n-0.003,0.5\n0,1\n'),
+        fileName: 'study.txt',
+      },
+      { force: true },
+    )
+    cy.get('[data-testid="import-submit"]').click()
+
+    cy.wait('@wavelet')
+      .its('request.body')
+      .should('satisfy', (body: ArrayBuffer | string) => {
+        const text = typeof body === 'string' ? body : new TextDecoder().decode(body)
+        return /name="delimiter"\r\n\r\ncomma/.test(text) && /name="skip_lines"\r\n\r\n1/.test(text)
+      })
+  })
+
+  it('shows no layout options for a well or a seismic volume', () => {
+    cy.get('[data-testid="import-well"]').click()
+    cy.get('[data-testid="import-delimiter"]').should('not.exist')
+    cy.contains('button', 'Cancel').click()
+    cy.get('[data-testid="import-checkshot"]').click()
+    cy.get('[data-testid="import-delimiter"]').should('exist')
   })
 
   it('imports a seismic volume and selects it', () => {

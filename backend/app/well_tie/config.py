@@ -1,11 +1,26 @@
 """Types of the scientific core."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
 Array = NDArray[np.float64]
+
+Delimiter = Literal["auto", "tab", "space", "comma", "semicolon"]
+
+
+@dataclass(frozen=True)
+class TextFormat:
+    """How a two-column text file is laid out. `auto` splits on spaces, commas and semicolons."""
+
+    delimiter: Delimiter = "auto"
+    # Lines at the top to ignore, such as a header or a description. Counted from 1 as in an editor.
+    skip_lines: int = 0
+
+
+DEFAULT_TEXT_FORMAT = TextFormat()
 
 
 @dataclass(frozen=True)

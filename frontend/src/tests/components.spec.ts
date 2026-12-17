@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { h } from 'vue'
+import { VLayout } from 'vuetify/components'
 
 import AgentStatus from '@/components/AgentStatus.vue'
 import AgentSteps from '@/components/AgentSteps.vue'
+import AppSidebar from '@/components/AppSidebar.vue'
 import ChatPanel from '@/components/ChatPanel.vue'
+import ExportDialog from '@/components/ExportDialog.vue'
 import MetricsBar from '@/components/MetricsBar.vue'
 import { createReflexVuetify, THEME_TOKENS } from '@/plugins/vuetify'
 import { goal, metrics } from '@/tests/fixtures'
@@ -61,17 +65,91 @@ describe('AgentSteps', () => {
 })
 
 describe('MetricsBar', () => {
-  it('links the four exports of a finished run', () => {
-    const wrapper = mount(MetricsBar, {
-      props: { metrics, initial: metrics, downloadRunId: 'run1' },
-      global,
-    })
+  it('offers one Export button for a finished run, and none before', () => {
+    const props = { metrics, initial: metrics }
+    const before = mount(MetricsBar, { props: { ...props, downloadRunId: null }, global })
+    const finished = mount(MetricsBar, { props: { ...props, downloadRunId: 'run1' }, global })
 
-    expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual(
+    expect(before.find('[data-testid="export-open"]').exists()).toBe(false)
+    expect(finished.findAll('a')).toHaveLength(0)
+    expect(finished.get('[data-testid="export-open"]').text()).toBe('Export')
+  })
+})
+
+describe('AppSidebar', () => {
+  const choose = vi.fn<(kind: string) => void>()
+  const toggle = vi.fn<(open: boolean) => void>()
+  const mountSidebar = (permanent: boolean) =>
+    mount(VLayout, {
+      global,
+      attachTo: document.body,
+      slots: {
+        default: () =>
+          h(AppSidebar, {
+            modelValue: true,
+            permanent,
+            onImport: choose,
+            'onUpdate:modelValue': toggle,
+          }),
+      },
+    })
+  const click = (kind: string) =>
+    document.querySelector<HTMLElement>(`[data-testid="import-${kind}"]`)!.click()
+
+  beforeEach(() => {
+    choose.mockClear()
+    toggle.mockClear()
+  })
+
+  it('lists one import item per kind, with no dropdown', () => {
+    const wrapper = mountSidebar(true)
+    const items = [...document.body.querySelectorAll('[data-testid^="import-"]')]
+
+    expect(items.map((item) => item.getAttribute('data-testid'))).toEqual([
+      'import-well',
+      'import-seismic',
+      'import-checkshot',
+      'import-wavelet',
+    ])
+    wrapper.unmount()
+  })
+
+  it('stays open after choosing an item when it is permanent', () => {
+    const wrapper = mountSidebar(true)
+
+    click('well')
+
+    expect(choose).toHaveBeenCalledWith('well')
+    expect(toggle).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('closes after choosing an item when it is an overlay', () => {
+    const wrapper = mountSidebar(false)
+
+    click('well')
+
+    expect(choose).toHaveBeenCalledWith('well')
+    expect(toggle).toHaveBeenCalledWith(false)
+    wrapper.unmount()
+  })
+})
+
+describe('ExportDialog', () => {
+  it('links the four exports of a run', () => {
+    const wrapper = mount(ExportDialog, {
+      props: { runId: 'run1', modelValue: true },
+      global,
+      attachTo: document.body,
+    })
+    const links = [...document.body.querySelectorAll('[data-testid="export-dialog"] a')]
+
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
       ['checkshot_tied.txt', 'logs_tied.las', 'seismic_trace.csv', 'seismic_trace.sgy'].map(
         (name) => `/api/runs/run1/exports/${name}`,
       ),
     )
+    wrapper.unmount()
   })
 })
 

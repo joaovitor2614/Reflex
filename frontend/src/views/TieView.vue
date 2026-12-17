@@ -36,11 +36,10 @@ onMounted(() => tie.load())
       <header>
         <div class="brand">
           <v-btn
-            v-if="!display.lgAndUp.value"
-            class="menu"
             variant="text"
             :icon="mdiMenu"
-            aria-label="Open the menu"
+            aria-label="Toggle the menu"
+            data-testid="menu-toggle"
             @click="menu = !menu"
           />
           <AppLogo />

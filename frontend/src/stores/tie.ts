@@ -124,7 +124,7 @@ export const useTieStore = defineStore('tie', () => {
       await refreshLists()
       selection.seismic_id = id
     } else {
-      const { id } = await api.importWavelet(file, onProgress)
+      const { id } = await api.importWavelet(file, options, onProgress)
       await refreshLists()
       selection.wavelet_id = id
     }

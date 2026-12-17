@@ -91,6 +91,8 @@ export interface RunRequest {
 
 export type ImportKind = 'well' | 'seismic' | 'checkshot' | 'wavelet'
 
+export type Delimiter = 'auto' | 'tab' | 'space' | 'comma' | 'semicolon'
+
 export interface ImportOptions {
   x?: number
   y?: number
@@ -98,6 +100,10 @@ export interface ImportOptions {
   owt?: boolean
   /** The checkshot depth is TVDSS. */
   tvdss?: boolean
+  /** Text files only: how the columns are separated. */
+  delimiter?: Delimiter
+  /** Text files only: lines at the top to ignore. */
+  skipLines?: number
 }
 
 export interface UploadProgress {
