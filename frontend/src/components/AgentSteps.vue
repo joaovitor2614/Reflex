@@ -5,6 +5,7 @@ import { METRICS } from '@/constants/metrics'
 import type { Step } from '@/stores/tie'
 import type { Metrics } from '@/typings/tie'
 import { toolLabels } from '@/utils/agent'
+import { topColor } from '@/utils/tops'
 
 const props = defineProps<{ steps: Step[]; running: boolean; summary: string }>()
 
@@ -28,8 +29,15 @@ const format = (metrics: Metrics, { key, digits, unit }: (typeof METRICS)[number
 function title(step: Step): string {
   if (step.type === 'iteration') return `${step.number}. ${step.action}`
   if (step.type === 'tool') return toolLabels[step.name] ?? step.name
+  if (step.type === 'range') {
+    return `Tie range ${step.top_ms.toFixed(0)} to ${step.bottom_ms.toFixed(0)} ms`
+  }
   return 'Warning'
 }
+
+/** A step that sets a top is written in the color of the top's line. */
+const colorOf = (step: Step) =>
+  step.type === 'iteration' && step.top ? topColor(step.top.iteration) : undefined
 </script>
 
 <template>
@@ -42,7 +50,17 @@ function title(step: Step): string {
       <v-expansion-panels v-model="open" tag="ol" variant="accordion" multiple>
         <v-expansion-panel v-for="(step, index) in steps" :key="index" tag="li" data-testid="step">
           <v-expansion-panel-title>
-            <span class="title" :class="{ blocked: step.type === 'warning' }">
+            <span
+              v-if="colorOf(step)"
+              class="swatch"
+              :style="{ background: colorOf(step) }"
+              data-testid="step-swatch"
+            />
+            <span
+              class="title"
+              :class="{ blocked: step.type === 'warning' }"
+              :style="{ color: colorOf(step) }"
+            >
               {{ title(step) }}
             </span>
             <span v-if="step.type === 'iteration'" class="status" :class="step.status">
@@ -51,6 +69,10 @@ function title(step: Step): string {
           </v-expansion-panel-title>
           <v-expansion-panel-text>
             <p v-if="step.type === 'warning'">{{ step.message }}</p>
+            <template v-else-if="step.type === 'range'">
+              <p>{{ step.reason }}</p>
+              <p class="muted">The metrics are measured only inside this range.</p>
+            </template>
             <p v-else>{{ step.reason }}</p>
             <template v-if="step.type === 'iteration'">
               <p class="muted">{{ step.message }}</p>
@@ -128,6 +150,12 @@ ol {
 
 .status {
   font-size: var(--font-size-xs);
+}
+
+.swatch {
+  flex: none;
+  width: var(--size-top-line);
+  height: 1em;
 }
 
 p {

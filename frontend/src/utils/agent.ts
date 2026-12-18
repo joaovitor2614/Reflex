@@ -9,6 +9,7 @@ const signed = (value: unknown, digits = 0) => {
 export const toolLabels: Record<string, string> = {
   suggest_bulk_shift: 'Looked for a time shift',
   suggest_tie_points: 'Looked for stretch and squeeze points',
+  suggest_tie_range: 'Looked for where the tie can be trusted',
 }
 
 /** The same wording the backend gives an applied change, so a proposal and its result match. */
@@ -18,6 +19,12 @@ export function describeProposal(name: string, args: Record<string, unknown>): s
       return 'Looking for the best time shift'
     case 'suggest_tie_points':
       return 'Looking for stretch and squeeze points'
+    case 'suggest_tie_range':
+      return 'Looking for where the tie can be trusted'
+    case 'set_tie_range':
+      return `Tie range ${Number(args.top_ms).toFixed(0)} to ${Number(args.bottom_ms).toFixed(0)} ms`
+    case 'set_top':
+      return topLabel(Number(args.well_ms), Number(args.seismic_ms))
     case 'apply_bulk_shift':
       return `Time shift ${signed(args.shift_ms)} ms`
     case 'apply_tie_point':
@@ -30,6 +37,10 @@ export function describeProposal(name: string, args: Record<string, unknown>): s
       return name
   }
 }
+
+/** How a top is named, in the plot legend and in the step list. */
+export const topLabel = (wellMs: number, seismicMs: number) =>
+  `Top ${wellMs.toFixed(0)} → ${seismicMs.toFixed(0)} ms`
 
 export interface Outcome {
   text: string

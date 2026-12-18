@@ -15,6 +15,7 @@ const props = defineProps<{
   iteration: number
   stalled: number
   outcome: string
+  range: [number, number] | null
 }>()
 
 const now = computed(() => {
@@ -35,7 +36,17 @@ const lag = computed(() => Math.abs(props.metrics?.lag_ms ?? 0))
 const correlationMet = computed(() => correlation.value >= props.goal.target_correlation)
 const lagMet = computed(() => lag.value <= props.goal.target_lag_ms)
 
-const meters = computed(() => [
+const meters = computed<
+  { key: string; label: string; text: string; value?: number; met: boolean }[]
+>(() => [
+  {
+    key: 'range',
+    label: 'Tie range',
+    text: props.range
+      ? `${props.range[0].toFixed(0)} to ${props.range[1].toFixed(0)} ms`
+      : 'Not chosen yet',
+    met: false,
+  },
   {
     key: 'correlation',
     label: 'Correlation',
@@ -82,6 +93,7 @@ const meters = computed(() => [
         </dt>
         <dd>{{ meter.text }}</dd>
         <v-progress-linear
+          v-if="meter.value !== undefined"
           :model-value="meter.value"
           height="4"
           :color="meter.met ? 'success' : 'primary'"

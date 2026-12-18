@@ -40,6 +40,8 @@ const textTokens = [
   '--color-log-sonic',
   '--color-log-density',
   '--color-log-impedance',
+  // Tops are written in the color of their line.
+  ...[1, 2, 3, 4, 5, 6].map((n) => `--color-top-${n}`),
 ]
 const graphicTokens = [
   '--color-border-control',

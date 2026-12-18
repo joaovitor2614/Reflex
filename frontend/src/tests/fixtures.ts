@@ -23,5 +23,6 @@ export const view: TieView = {
   synthetic: [0, 0.4, -0.8, 1.5, -0.4, 0],
   tdr: { md_m: [0, 10, 20], initial_twt_ms: [0, 8, 16], twt_ms: [4, 14, 22] },
   window_ms: [4, 16],
+  tops: [],
   metrics,
 }

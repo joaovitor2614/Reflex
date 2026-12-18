@@ -27,6 +27,7 @@ describe('tie store', () => {
       metrics_before: metrics,
       metrics_after: better.metrics,
       view: better,
+      top: null,
       stalled: 0,
     })
     tie.handle({
@@ -86,11 +87,39 @@ describe('tie store', () => {
       metrics_before: metrics,
       metrics_after: metrics,
       view: null,
+      top: null,
       stalled: 1,
     })
     expect(tie.live).toBeNull()
     expect(tie.candidate).toBeNull()
     expect(tie.progress).toEqual({ iteration: 1, stalled: 1 })
+  })
+
+  it('takes the chosen range as the new baseline and forgets it with the run', async () => {
+    vi.spyOn(api, 'getPreview').mockResolvedValue(view)
+    const tie = useTieStore()
+    const inRange = { ...view, window_ms: [6, 14] as [number, number] }
+    tie.handle({ type: 'started', view, goal })
+
+    tie.handle({
+      type: 'range',
+      top_ms: 6,
+      bottom_ms: 14,
+      reason: 'Clean logs.',
+      metrics,
+      view: inRange,
+    })
+
+    expect(tie.range).toEqual([6, 14])
+    expect(tie.view).toEqual(inRange)
+    expect(tie.initialView).toEqual(inRange)
+    expect(tie.steps.map((s) => s.type)).toEqual(['range'])
+
+    tie.handle({ type: 'finished', status: 'finished', summary: '', metrics, view: inRange })
+    tie.selection.wavelet_id = 'other'
+    await flushPromises()
+    expect(tie.range).toBeNull()
+    expect(tie.steps).toEqual([])
   })
 
   it('remembers how a run ended', () => {

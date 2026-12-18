@@ -6,15 +6,18 @@ from typing import Any
 import numpy as np
 
 from app.well_tie import model
-from app.well_tie.config import Array, Evaluation, TieInputs
+from app.well_tie.config import Array, Evaluation, TieInputs, TieState
 
 
 def _rounded(values: Array, decimals: int) -> list[float | None]:
     return [None if not np.isfinite(v) else round(float(v), decimals) for v in values]
 
 
-def build_view(inputs: TieInputs, evaluation: Evaluation) -> dict[str, Any]:  # Any: JSON
+def build_view(
+    inputs: TieInputs, evaluation: Evaluation, state: TieState | None = None
+) -> dict[str, Any]:  # Any: JSON
     """Logs and traces on the seismic time axis, limited to the logged interval."""
+    state = state or TieState()
     time = inputs.time_ms
     twt = evaluation.twt_ms
     margin = 40.0
@@ -46,5 +49,6 @@ def build_view(inputs: TieInputs, evaluation: Evaluation) -> dict[str, Any]:  # 
             "twt_ms": _rounded(twt[::step], 2),
         },
         "window_ms": list(model.window_limits(inputs)),
+        "tops": [asdict(top) for top in state.tops],
         "metrics": asdict(evaluation.metrics),
     }

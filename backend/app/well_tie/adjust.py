@@ -5,7 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from app.well_tie import model
-from app.well_tie.config import Array, Evaluation, Limits, TieInputs, TieState
+from app.well_tie.config import Array, Evaluation, Limits, TieInputs, TieState, Top
 
 MIN_POINT_SPACING_MS = 150.0
 DTW_BAND_SAMPLES = 8
@@ -34,6 +34,14 @@ def add_tie_point(inputs: TieInputs, state: TieState, time_ms: float, shift_ms: 
             kept[edge] = float(np.interp(edge, times, shifts))
     kept[anchor] = float(np.interp(anchor, times, shifts)) + shift_ms
     return replace(state, anchors=tuple(sorted(kept.items())))
+
+
+def add_top(
+    inputs: TieInputs, state: TieState, well_ms: float, seismic_ms: float, iteration: int
+) -> TieState:
+    """A tie point written as a pair of times: the event at well_ms moves to seismic_ms."""
+    moved = add_tie_point(inputs, state, well_ms, seismic_ms - well_ms)
+    return replace(moved, tops=(*state.tops, Top(well_ms, seismic_ms, iteration)))
 
 
 def violation(inputs: TieInputs, state: TieState, limits: Limits) -> str | None:

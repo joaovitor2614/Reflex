@@ -29,6 +29,8 @@ export interface Track {
   curves: Curve[]
   fills: Fill[]
   domain: [number, number]
+  /** First and last time of the data, which the vertical axis spans. */
+  timeExtent: [number, number]
   /** Scale ends shown in the header. Null where the scale has no unit (wiggles). */
   limits: [number, number] | null
 }
@@ -75,6 +77,7 @@ function lineTrack(
     curves: series.map(({ name, color }) => ({ name, color })),
     fills: [],
     domain,
+    timeExtent: [times[0]!, times[times.length - 1]!],
     limits: domain,
   }
 }
@@ -117,6 +120,7 @@ export function wiggleTrack(
     ]),
     fills: fill ? traces.map((k) => ({ from: `lobe${k}`, to: `base${k}`, color })) : [],
     domain: [-1, WIGGLE_TRACES],
+    timeExtent: [times[0]!, times[times.length - 1]!],
     limits: null,
   }
 }

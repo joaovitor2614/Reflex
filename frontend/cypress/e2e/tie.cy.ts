@@ -1,7 +1,19 @@
 import { goal, metrics, view } from '../../src/tests/fixtures'
 
+const top = { well_ms: 8, seismic_ms: 10, iteration: 2 }
+const inRange = { ...view, window_ms: [9, 11] }
+const withTop = { ...inRange, tops: [top], metrics: { ...metrics, correlation: 0.8 } }
+
 const events = [
   { type: 'started', view, goal },
+  {
+    type: 'range',
+    top_ms: 9,
+    bottom_ms: 11,
+    reason: 'Clean logs and strong seismic.',
+    metrics,
+    view: inRange,
+  },
   { type: 'thinking', turn: 1 },
   { type: 'proposal', name: 'apply_bulk_shift', reason: 'It lags.', args: { shift_ms: 12 } },
   { type: 'candidate', label: 'Time shift +12 ms', view },
@@ -15,6 +27,22 @@ const events = [
     metrics_before: metrics,
     metrics_after: { ...metrics, correlation: 0.8 },
     view: { ...view, metrics: { ...metrics, correlation: 0.8 } },
+    top: null,
+    stalled: 0,
+  },
+  { type: 'proposal', name: 'set_top', reason: 'The peak is later.', args: top },
+  { type: 'candidate', label: 'Top 8 → 10 ms', view: withTop },
+  {
+    type: 'iteration',
+    number: 2,
+    action: 'Top 8 → 10 ms',
+    reason: 'The peak sits later on the seismic.',
+    status: 'kept',
+    message: 'Correlation changed by +0.000.',
+    metrics_before: { ...metrics, correlation: 0.8 },
+    metrics_after: { ...metrics, correlation: 0.8 },
+    view: withTop,
+    top,
     stalled: 0,
   },
   {
@@ -22,7 +50,7 @@ const events = [
     status: 'target_met',
     summary: 'The tie reached the quality target.',
     metrics: { ...metrics, correlation: 0.8 },
-    view: { ...view, metrics: { ...metrics, correlation: 0.8 } },
+    view: withTop,
   },
 ]
 
@@ -93,7 +121,7 @@ describe('Tie screen', () => {
     cy.contains('The synthetic lags the seismic.').should('be.visible')
     cy.get('[data-testid="correlation"]').should('have.text', '0.800')
     cy.get('[data-testid="agent-now"]').should('have.text', 'Goal met')
-    cy.get('[data-testid="meter-iterations"]').should('contain', '1 of 15')
+    cy.get('[data-testid="meter-iterations"]').should('contain', '2 of 15')
     cy.get('[data-testid="track-seismic"] path.area').should('have.length', 5)
     cy.get('[data-testid="track-synthetic"] path.area').should('not.exist')
     cy.get('[data-testid="export-open"]').click()
@@ -102,6 +130,55 @@ describe('Tie screen', () => {
       'href',
       '/api/runs/run1/exports/checkshot_tied.txt',
     )
+  })
+
+  it('paints the tie range and draws each top in the color of its step', () => {
+    cy.get('[data-testid="tie-range"]').should('not.exist')
+    cy.contains('button', 'Run tie').click()
+    cy.get('[data-testid="summary"]').should('exist')
+
+    cy.get('[data-testid^="track-"]').then(($tracks) => {
+      cy.get('[data-testid="tie-range"]').should('have.length', $tracks.length)
+      cy.get('[data-testid="top-line"]').should('have.length', $tracks.length)
+    })
+    cy.get('[data-testid="meter-range"]').should('contain', '9 to 11 ms')
+    cy.contains('button', 'Tie range 9 to 11 ms').click()
+    cy.contains('Clean logs and strong seismic.').should('be.visible')
+
+    cy.contains('.title', 'Top 8 → 10 ms').then(($title) => {
+      const stepColor = getComputedStyle($title[0]!).color
+      cy.get('[data-testid="top-line"]')
+        .first()
+        .should(($line) => {
+          assert.equal(getComputedStyle($line[0]!).color, stepColor)
+        })
+    })
+    cy.get('[data-testid="top-line"]')
+      .first()
+      .should(($line) => {
+        assert.equal(getComputedStyle($line[0]!).borderTopStyle, 'solid')
+      })
+  })
+
+  it('puts the range band and the top line on the times of the axis', () => {
+    cy.contains('button', 'Run tie').click()
+    cy.get('[data-testid="summary"]').should('exist')
+
+    const tickY = (label: string) =>
+      cy
+        .contains('[data-testid="track-dt"] g.tick', label)
+        .then(($tick) => $tick.find('line')[0]!.getBoundingClientRect().top)
+    tickY('10.0').then((ten) => {
+      cy.get('[data-testid="track-dt"] [data-testid="top-line"]').should(($line) => {
+        // The line is 2px thick, so its middle is 1px below its top edge.
+        assert.closeTo($line[0]!.getBoundingClientRect().top + 1, ten, 1.5)
+      })
+    })
+    tickY('9.0').then((nine) => {
+      cy.get('[data-testid="track-dt"] [data-testid="tie-range"]').should(($band) => {
+        assert.closeTo($band[0]!.getBoundingClientRect().top, nine, 1.5)
+      })
+    })
   })
 
   it('answers questions once the tie has finished', () => {

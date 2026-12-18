@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 Array = NDArray[np.float64]
+Mask = NDArray[np.bool_]
 
 Delimiter = Literal["auto", "tab", "space", "comma", "semicolon"]
 
@@ -48,6 +49,18 @@ class TieInputs:
     seismic: Array
     time_ms: Array
     wavelet: Array
+    # The tie range chosen for this run. None means the default window.
+    window_ms: tuple[float, float] | None = None
+
+
+@dataclass(frozen=True)
+class Top:
+    """A control point: the event at `well_ms` on the synthetic belongs at `seismic_ms`."""
+
+    well_ms: float
+    seismic_ms: float
+    # The agent step that set it, which also picks its color in the browser.
+    iteration: int
 
 
 @dataclass(frozen=True)
@@ -58,6 +71,7 @@ class TieState:
     # (time on the initial TDR, extra local shift), sorted by time.
     anchors: tuple[tuple[float, float], ...] = ()
     phase_deg: float = 0.0
+    tops: tuple[Top, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -86,3 +100,38 @@ class Limits:
 class WaveletSpec:
     id: str
     name: str
+
+
+@dataclass(frozen=True)
+class QualityConfig:
+    """Thresholds that decide where a tie can be trusted."""
+
+    # A sample is a spike when it departs from its running median by this many robust sigmas.
+    spike_sigma: float = 6.0
+    spike_window_m: float = 5.0
+    # Density this far below its running median over `washout_window_m` is a washout (g/cm3).
+    washout_drop: float = 0.2
+    washout_window_m: float = 300.0
+    # Constant values for this many samples are filled or extrapolated, not measured.
+    flat_run_samples: int = 10
+    # Seismic RMS below this fraction of its median is noise, not signal.
+    energy_fraction: float = 0.35
+    # Each end of the logged interval loses this share of the wavelet length.
+    edge_wavelets: float = 0.5
+    min_range_ms: float = 300.0
+    min_range_wavelets: float = 4.0
+    # Gaps shorter than this are bridged when joining good stretches.
+    merge_gap_ms: float = 20.0
+    max_bad_fraction: float = 0.1
+    max_candidates: int = 5
+
+
+@dataclass(frozen=True)
+class RangeCandidate:
+    top_ms: float
+    bottom_ms: float
+    bad_fraction: float
+
+    @property
+    def length_ms(self) -> float:
+        return self.bottom_ms - self.top_ms

@@ -14,6 +14,7 @@ import MetricsBar from '@/components/MetricsBar.vue'
 import TieControls from '@/components/TieControls.vue'
 import { useTieStore } from '@/stores/tie'
 import type { ImportKind } from '@/typings/tie'
+import { buildOverlay } from '@/utils/tops'
 import { buildTracks } from '@/utils/tracks'
 
 const tie = useTieStore()
@@ -24,6 +25,8 @@ const importing = ref<ImportKind | null>(null)
 const tracks = computed(() =>
   tie.view && tie.initialView ? buildTracks(tie.view, tie.initialView, tie.candidate) : [],
 )
+
+const overlay = computed(() => buildOverlay(tie.range, tie.view, tie.candidate))
 
 onMounted(() => tie.load())
 </script>
@@ -61,6 +64,7 @@ onMounted(() => tie.load())
           :iteration="tie.progress.iteration"
           :stalled="tie.progress.stalled"
           :outcome="tie.outcome"
+          :range="tie.range"
         />
         <div class="work">
           <div class="plot" data-testid="logplot">
@@ -73,6 +77,7 @@ onMounted(() => tie.load())
                 :key="track.id"
                 :track="track"
                 :show-axis="index === 0"
+                :overlay="overlay"
                 :data-testid="`track-${track.id}`"
               />
             </div>

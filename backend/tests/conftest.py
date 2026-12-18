@@ -6,7 +6,8 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.repositories.datasets import DatasetRepository
-from app.well_tie.config import TieInputs
+from app.well_tie import quality
+from app.well_tie.config import QualityConfig, TieInputs
 from scripts.make_synthetic import generate
 
 
@@ -45,3 +46,12 @@ class FakeChat:
         name, args = step
         call = {"name": name, "args": {"reason": "test", **args}, "id": f"call-{len(messages)}"}
         return AIMessage(content="", tool_calls=[call])
+
+
+def range_script(inputs: TieInputs) -> list[tuple[str, dict[str, Any]]]:
+    """The two calls that open every run: look at the candidates, take the longest."""
+    best = quality.candidate_ranges(inputs, QualityConfig())[0]
+    return [
+        ("suggest_tie_range", {}),
+        ("set_tie_range", {"top_ms": best.top_ms, "bottom_ms": best.bottom_ms}),
+    ]

@@ -11,6 +11,10 @@ MAX_LAG_MS = 40.0
 
 def analysis_window(inputs: TieInputs) -> Array:
     """Boolean mask over the seismic time axis. Fixed, so iterations are comparable."""
+    if inputs.window_ms is not None:
+        return np.asarray(
+            (inputs.time_ms >= inputs.window_ms[0]) & (inputs.time_ms <= inputs.window_ms[1])
+        )
     start = max(inputs.initial_twt_ms[0] + WINDOW_MARGIN_MS, inputs.time_ms[0])
     end = min(inputs.initial_twt_ms[-1] - WINDOW_MARGIN_MS, inputs.time_ms[-1])
     return np.asarray((inputs.time_ms >= start) & (inputs.time_ms <= end))

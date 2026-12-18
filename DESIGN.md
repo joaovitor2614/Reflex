@@ -88,6 +88,8 @@ Numbers use tabular figures. Always show units (ms, m, m/s, degrees). Sentence c
 
 Left aligned. Numeric columns right aligned. From 1200px the sidebar is permanent and the view fills the window; below it the sidebar is a drawer opened from the header. The tracks take all remaining width and height.
 
+The agent first chooses the tie range. From then on the range is painted behind every track (`--color-tie-range`) and the metrics count only inside it. Each top is a horizontal line across all tracks at its seismic time, in one of six colors (`--color-top-1` to `-6`, by the step that set it); the same color writes the step's title in the list, also when the top was undone (then without a line). A top being tested is dashed.
+
 The plot shows the tie as soon as the selection is complete (the preview needs no run). While the agent tests a change, the candidate synthetic is drawn dashed over the current one; it disappears when the step is decided.
 
 ## Components
@@ -104,6 +106,7 @@ Implemented so far: sidebar (`AppSidebar`), import dialog (`ImportDialog`), cont
 | Track | log, seismic, synthetic, wavelet, TDR | Header with name, unit and scale ends (none for wiggles); frame marks the limits; shared time axis |
 | Agent status | thinking, chose, testing, ended | One sentence on what the agent is doing, with the Reflex mark; correlation and lag against the goal, iterations and stalled count; says "Goal not met" when it is not; states that the code computes the numbers |
 | Chat | locked, ready, asking | Locked with the reason until the run finishes; the Reflex mark is the agent's avatar; example questions until the first one; read only |
+| Tie range, top | range painted, top kept, top testing | Band and lines are positioned from the drawn time axis, never from fixed margins; the color is never the only cue: the step text names the times ("Top 2885 → 2889 ms") |
 | Agent step | running, kept, reverted, blocked by limit, needs input | Ordered list (it is a real sequence); collapsed to title and status; expands to reason and metrics |
 | Banner | info, warning, error | Text plus icon; no auto-dismiss for errors |
 | Empty state | | Says what to do next: "Upload a well log to start" |

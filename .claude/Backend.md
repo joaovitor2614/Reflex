@@ -41,6 +41,8 @@ Package manager is `uv`, Python 3.14. Run from `backend/`:
 - No `print()` in application code; use `loguru` (scripts may print)
 - Raise the exceptions in `app/core/exceptions`; their message is shown to the user
 - A tie runs in a background thread, never inside a request handler
+- A run opens with `suggest_tie_range` and `set_tie_range`; every other tool (but `finish`) is refused until the range is set. The code computes the candidates (`well_tie/quality.py`: spikes, washouts, filled sections, weak seismic, ends of the synthetic) and validates the choice; thresholds are in `QualityConfig`. With no valid stretch the default window is used and a warning is emitted
+- A top (`set_top`) is a pair (time on the synthetic, time on the seismic); it is a tie point written as two times and goes through the same keep/revert judgement
 - The chat (`agent/chat.py`) has no tools and only reads the run's record; it never touches the tie
 - A new tool needs: arguments in `agent/config.py`, entry in `agent/tools.py`, execution in `agent/session.py`, a test with `FakeChat`
 

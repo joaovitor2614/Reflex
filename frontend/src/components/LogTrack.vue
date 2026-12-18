@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, useId, useTemplateRef, watch } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { select } from 'd3'
 import wellioviz from 'wellioviz'
 
 import { useElementSize } from '@/composables/useElementSize'
 import { AXIS_WIDTH, TRACK_MARGIN, TRACK_MIN_WIDTH } from '@/constants/plot'
 import { toTemplate, type Track } from '@/utils/tracks'
+import { fitTimeScale, overlayGeometry, type Overlay, type TimeScale } from '@/utils/tops'
 
-const props = defineProps<{ track: Track; showAxis?: boolean }>()
+const props = defineProps<{ track: Track; showAxis?: boolean; overlay?: Overlay }>()
 
 const elementId = `track-${useId().replace(/[^\w-]/g, '')}`
 const area = useTemplateRef<HTMLDivElement>('area')
@@ -17,6 +18,23 @@ const size = useElementSize(area)
 const axisWidth = computed(() => (props.showAxis ? AXIS_WIDTH : 0))
 const left = computed(() => (props.showAxis ? AXIS_WIDTH : TRACK_MARGIN.left))
 const format = (value: number) => String(Number(value.toFixed(2)))
+
+/** Read back from the drawing, since wellioviz adds margins of its own to the time axis. */
+const scale = ref<TimeScale | null>(null)
+const geometry = computed(() =>
+  overlayGeometry(props.overlay ?? { range: null, lines: [] }, scale.value, props.track.timeExtent),
+)
+
+/** Time axis ticks as (value, y in pixels). Their transform is `translate(0,y)`. */
+function readTicks(nodes: SVGGElement[]) {
+  return nodes.flatMap((node) => {
+    const match = /translate\(\s*[^,\s)]+[\s,]+([^)\s]+)\s*\)/.exec(
+      node.getAttribute('transform') ?? '',
+    )
+    const value = Number((select(node).datum() as unknown) ?? NaN)
+    return match && Number.isFinite(value) ? [{ value, y: Number(match[1]) }] : []
+  })
+}
 
 function draw() {
   if (!root.value || !size.value.width || props.track.data.length < 3) return
@@ -30,6 +48,7 @@ function draw() {
     .attr('x2', width)
     .attr('stroke', 'var(--color-track-grid-major)')
   svg.selectAll('.tick').lower()
+  scale.value = fitTimeScale(readTicks(svg.selectAll<SVGGElement, number>('.tick').nodes()))
 }
 
 watch([() => props.track, size], draw, { flush: 'post' })
@@ -63,6 +82,22 @@ watch([() => props.track, size], draw, { flush: 'post' })
           left: `${left}px`,
         }"
       />
+      <div class="overlay">
+        <div
+          v-if="geometry.band"
+          class="band"
+          :style="{ top: `${geometry.band.top}px`, height: `${geometry.band.height}px` }"
+          data-testid="tie-range"
+        />
+        <div
+          v-for="line in geometry.lines"
+          :key="line.key"
+          class="top-line"
+          :class="{ dashed: line.dashed }"
+          :style="{ top: `${line.top}px`, color: line.color }"
+          data-testid="top-line"
+        />
+      </div>
     </div>
   </figure>
 </template>
@@ -115,6 +150,31 @@ figcaption {
   position: absolute;
   border: var(--border-width) solid var(--color-track-grid-major);
   pointer-events: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: var(--color-tie-range);
+}
+
+.top-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: var(--size-top-line) solid currentColor;
+}
+
+.top-line.dashed {
+  border-top-style: dashed;
 }
 
 .plot :deep(svg) {

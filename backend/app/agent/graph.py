@@ -17,8 +17,12 @@ You improve the match between a synthetic trace and the seismic trace by calling
 Call exactly one tool per turn and always give a short reason.
 
 Recommended order:
+0. suggest_tie_range, then set_tie_range with one of the listed stretches. Nothing else works
+   before this. A good range has good DT and RHOB (no washouts, spikes or filled sections), enough
+   seismic signal, stays away from the ends of the synthetic, and is several wavelengths long.
 1. suggest_bulk_shift, then apply_bulk_shift with the suggested value.
-2. suggest_tie_points, then apply_tie_point for the points, one at a time.
+2. suggest_tie_points, then set_top for the points, one at a time: the event at well_ms on the
+   synthetic belongs at seismic_ms on the seismic.
 3. rotate_phase only if the residual phase is larger than 15 degrees.
 4. finish when nothing else is worth trying.
 
@@ -31,7 +35,7 @@ def _opening(session: TieSession) -> str:
     start, end = model.window_limits(session.inputs)
     config = session.config
     return (
-        f"Tie window: {start:.0f} to {end:.0f} ms.\n"
+        f"Default window: {start:.0f} to {end:.0f} ms. Choose the tie range first.\n"
         f"Target: correlation >= {config.target_correlation} and "
         f"|lag_ms| <= {config.target_lag_ms}.\n"
         f"Current metrics: {json.dumps(session.metrics())}"
@@ -78,24 +82,21 @@ def run_agent(session: TieSession, chat: Chat, should_stop: Callable[[], bool]) 
     session.emit(
         {
             "type": "started",
-            "view": build_view(session.inputs, session.evaluation),
+            "view": build_view(session.inputs, session.evaluation, session.state),
             "goal": session.goal(),
         }
     )
-    if session.target_met():
-        session.stop("target_met", "The initial tie already meets the target.")
-    else:
-        final = graph.compile().invoke(
-            {"messages": [SystemMessage(SYSTEM_PROMPT), HumanMessage(_opening(session))]},
-            {"recursion_limit": session.config.max_turns * 2 + 5},
-        )
-        session.messages = final["messages"]
+    final = graph.compile().invoke(
+        {"messages": [SystemMessage(SYSTEM_PROMPT), HumanMessage(_opening(session))]},
+        {"recursion_limit": session.config.max_turns * 2 + 5},
+    )
+    session.messages = final["messages"]
     session.emit(
         {
             "type": "finished",
             "status": session.status,
             "summary": session.summary,
             "metrics": session.metrics(),
-            "view": build_view(session.inputs, session.evaluation),
+            "view": build_view(session.inputs, session.evaluation, session.state),
         }
     )

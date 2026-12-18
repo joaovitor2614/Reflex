@@ -8,7 +8,7 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.well_tie.config import Limits
+from app.well_tie.config import Limits, QualityConfig
 
 Event = dict[str, Any]  # Any: JSON payload
 Emit = Callable[[Event], None]
@@ -17,6 +17,7 @@ Emit = Callable[[Event], None]
 @dataclass(frozen=True)
 class Config:
     limits: Limits = Limits()
+    quality: QualityConfig = QualityConfig()
     target_correlation: float = 0.80
     target_lag_ms: float = 4.0
     max_iterations: int = 45
@@ -40,6 +41,20 @@ class ToolArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     reason: str = Field(description="One short sentence saying why you chose this action.")
+
+
+class SuggestTieRange(ToolArgs):
+    pass
+
+
+class SetTieRange(ToolArgs):
+    top_ms: float = Field(description="Two-way time where the tie range starts.")
+    bottom_ms: float = Field(description="Two-way time where the tie range ends.")
+
+
+class SetTop(ToolArgs):
+    well_ms: float = Field(description="Time of the event on the synthetic.")
+    seismic_ms: float = Field(description="Time of the same event on the seismic.")
 
 
 class SuggestBulkShift(ToolArgs):

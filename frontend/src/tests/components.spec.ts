@@ -10,7 +10,7 @@ import ChatPanel from '@/components/ChatPanel.vue'
 import ExportDialog from '@/components/ExportDialog.vue'
 import MetricsBar from '@/components/MetricsBar.vue'
 import { createReflexVuetify, THEME_TOKENS } from '@/plugins/vuetify'
-import { goal, metrics } from '@/tests/fixtures'
+import { goal, metrics, view } from '@/tests/fixtures'
 
 const global = { plugins: [createReflexVuetify()] }
 
@@ -37,6 +37,7 @@ describe('AgentSteps', () => {
     metrics_before: metrics,
     metrics_after: { ...metrics, correlation: 0.8 },
     view: null,
+    top: null,
     stalled: 0,
   }
 
@@ -160,8 +161,10 @@ describe('AgentStatus', () => {
     live: null,
     running: false,
     iteration: 3,
+    top: null,
     stalled: 1,
     outcome: 'target_met',
+    range: null,
   }
   const mountStatus = (overrides = {}) =>
     mount(AgentStatus, { props: { ...props, ...overrides }, global })
@@ -248,5 +251,61 @@ describe('ChatPanel', () => {
     expect(messages[0]!.find('svg').exists()).toBe(false)
     expect(messages[1]!.find('svg').exists()).toBe(true)
     expect(wrapper.find('[data-testid="chat-thinking"] svg').exists()).toBe(true)
+  })
+})
+
+describe('tops and range in the steps', () => {
+  const topStep = {
+    type: 'iteration' as const,
+    number: 2,
+    action: 'Top 8 → 12 ms',
+    reason: 'The peak sits later on the seismic.',
+    status: 'reverted' as const,
+    message: 'No improvement.',
+    metrics_before: metrics,
+    metrics_after: metrics,
+    view: null,
+    top: { well_ms: 8, seismic_ms: 12, iteration: 2 },
+    stalled: 1,
+  }
+
+  it('writes a top step in the color of its line, even when it was undone', () => {
+    const wrapper = mount(AgentSteps, {
+      props: { steps: [topStep], running: false, summary: '' },
+      global,
+    })
+
+    expect(wrapper.get('.title').attributes('style')).toContain('--color-top-2')
+    expect(wrapper.get('[data-testid="step-swatch"]').attributes('style')).toContain(
+      '--color-top-2',
+    )
+  })
+
+  it('leaves other steps in the default color', () => {
+    const wrapper = mount(AgentSteps, {
+      props: { steps: [{ ...topStep, top: null }], running: false, summary: '' },
+      global,
+    })
+
+    expect(wrapper.find('[data-testid="step-swatch"]').exists()).toBe(false)
+  })
+
+  it('lists the chosen range with the reason', async () => {
+    const range = {
+      type: 'range' as const,
+      top_ms: 6,
+      bottom_ms: 14,
+      reason: 'Clean logs and strong seismic.',
+      metrics,
+      view,
+    }
+    const wrapper = mount(AgentSteps, {
+      props: { steps: [range], running: false, summary: '' },
+      global,
+    })
+
+    expect(wrapper.text()).toContain('Tie range 6 to 14 ms')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.text()).toContain('Clean logs and strong seismic.')
   })
 })

@@ -11,6 +11,14 @@ export interface TdrCurve {
   twt_ms: number[]
 }
 
+/** A control point: the event at `well_ms` on the synthetic belongs at `seismic_ms`. */
+export interface TopView {
+  well_ms: number
+  seismic_ms: number
+  /** The agent step that set it; picks its color. */
+  iteration: number
+}
+
 /** One version of the tie, sampled on the seismic time axis. Logs are null outside their range. */
 export interface TieView {
   time_ms: number[]
@@ -21,6 +29,7 @@ export interface TieView {
   synthetic: number[]
   tdr: TdrCurve
   window_ms: [number, number]
+  tops: TopView[]
   metrics: Metrics
 }
 
@@ -41,6 +50,14 @@ export interface Goal {
 export type RunEvent =
   | { type: 'started'; view: TieView; goal: Goal }
   | { type: 'thinking'; turn: number }
+  | {
+      type: 'range'
+      top_ms: number
+      bottom_ms: number
+      reason: string
+      metrics: Metrics
+      view: TieView
+    }
   | { type: 'proposal'; name: string; reason: string; args: Record<string, unknown> }
   | { type: 'candidate'; label: string; view: TieView }
   | { type: 'tool'; name: string; reason: string; result: Record<string, unknown> }
@@ -54,6 +71,7 @@ export type RunEvent =
       metrics_before: Metrics
       metrics_after: Metrics
       view: TieView | null
+      top: TopView | null
       stalled: number
     }
   | { type: 'warning'; message: string }

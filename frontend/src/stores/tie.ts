@@ -17,7 +17,7 @@ import type {
   Well,
 } from '@/typings/tie'
 
-export type Step = Extract<RunEvent, { type: 'iteration' | 'tool' | 'warning' }>
+export type Step = Extract<RunEvent, { type: 'iteration' | 'tool' | 'warning' | 'range' }>
 export type RunState = 'idle' | 'running' | 'finished' | 'failed'
 
 /** What the agent is doing right now. */
@@ -52,6 +52,8 @@ export const useTieStore = defineStore('tie', () => {
   const goal = ref<Goal | null>(null)
   const progress = reactive({ iteration: 0, stalled: 0 })
   const outcome = ref('')
+  /** The stretch the agent chose to tie. Null until it has chosen. */
+  const range = ref<[number, number] | null>(null)
   const chat = ref<ChatMessage[]>([])
   const asking = ref(false)
   const error = ref('')
@@ -158,6 +160,7 @@ export const useTieStore = defineStore('tie', () => {
     candidate.value = null
     goal.value = null
     outcome.value = ''
+    range.value = null
     chat.value = []
     progress.iteration = 0
     progress.stalled = 0
@@ -212,6 +215,14 @@ export const useTieStore = defineStore('tie', () => {
         live.value = { phase: 'testing', label: event.label, reason }
         break
       }
+      case 'range':
+        // Metrics are measured in the range from here on, so it is the new baseline.
+        range.value = [event.top_ms, event.bottom_ms]
+        view.value = event.view
+        initialView.value = event.view
+        steps.value.push(event)
+        live.value = null
+        break
       case 'tool':
       case 'warning':
         steps.value.push(event)
@@ -267,6 +278,6 @@ export const useTieStore = defineStore('tie', () => {
 
   return {
     wells, well, wavelets, seismic, llm, selection, runId, state, steps, view, initialView, summary,
-    live, candidate, goal, progress, outcome, chat, asking, ask, error, ready, load, selectWell, importFile, run, stop, handle,
+    live, candidate, goal, progress, outcome, range, chat, asking, ask, error, ready, load, selectWell, importFile, run, stop, handle,
   } // prettier-ignore
 })

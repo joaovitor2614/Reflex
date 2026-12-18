@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.repositories.datasets import DatasetRepository
 from app.routers.deps import get_chat_factory, get_repository
-from tests.conftest import FakeChat
+from tests.conftest import FakeChat, range_script
 
 REQUEST = {
     "well_id": "WELL-02",
@@ -29,9 +29,9 @@ REQUEST = {
 def client(data_dir: Path) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_repository] = lambda: DatasetRepository(data_dir)
-    app.dependency_overrides[get_chat_factory] = lambda: (
-        lambda: FakeChat([("apply_bulk_shift", {"shift_ms": 24})])
-    )
+    inputs = DatasetRepository(data_dir).tie_inputs(*REQUEST.values())
+    script = [*range_script(inputs), ("apply_bulk_shift", {"shift_ms": 24})]
+    app.dependency_overrides[get_chat_factory] = lambda: lambda: FakeChat(script)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -66,6 +66,12 @@ def test_streams_the_run_and_exports_files(
         "started",
         "thinking",
         "proposal",
+        "tool",
+        "thinking",
+        "proposal",
+        "range",
+        "thinking",
+        "proposal",
         "candidate",
         "iteration",
         "thinking",
@@ -73,7 +79,8 @@ def test_streams_the_run_and_exports_files(
         "finished",
     ]
     assert events[0]["goal"]["target_correlation"] == 0.8
-    assert events[2]["args"] == {"shift_ms": 24}
+    assert events[6]["type"] == "range"
+    assert events[8]["args"] == {"shift_ms": 24}
 
     def export(name: str) -> Path:
         path = tmp_path / name

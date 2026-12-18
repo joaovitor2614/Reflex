@@ -71,6 +71,18 @@
   --color-log-sonic: light-dark(var(--palette-cobalt-600), var(--palette-cobalt-300));
   --color-log-density: light-dark(var(--palette-plum-600), var(--palette-plum-300));
   --color-log-impedance: light-dark(var(--palette-violet-600), var(--palette-violet-300));
+  /* The stretch the agent ties, painted behind the tracks. */
+  --color-tie-range: light-dark(
+    color-mix(in srgb, var(--palette-petrol-600) 14%, transparent),
+    color-mix(in srgb, var(--palette-petrol-300) 18%, transparent)
+  );
+  /* One color per top, shared by its line in the plot and its step in the agent list. */
+  --color-top-1: light-dark(var(--palette-ochre-700), var(--palette-ochre-300));
+  --color-top-2: light-dark(var(--palette-moss-700), var(--palette-moss-300));
+  --color-top-3: light-dark(var(--palette-petrol-600), var(--palette-petrol-300));
+  --color-top-4: light-dark(var(--palette-plum-600), var(--palette-plum-300));
+  --color-top-5: light-dark(var(--palette-violet-600), var(--palette-violet-300));
+  --color-top-6: light-dark(var(--palette-cobalt-600), var(--palette-cobalt-300));
   --color-track-grid: light-dark(var(--palette-slate-100), var(--palette-slate-800));
   --color-track-grid-major: light-dark(var(--palette-slate-300), var(--palette-slate-700));
 
@@ -124,6 +136,7 @@
   --size-control: 2.5rem;
   --size-agent-panel: 22.5rem;
   --size-chat-messages: 12rem;
+  --size-top-line: 2px;
   --size-plot-min: 32rem;
 
   --z-header: 10;
