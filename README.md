@@ -26,6 +26,17 @@ An AI agent, driven by a local LLM, that ties a well to seismic data and shows e
 > work. There is no authentication, no database, no job queue and no guarantee about the quality of a
 > tie: a geophysicist must always review the result. See the [known limits](#known-limits).
 
+## Demo
+
+Tying WELL-02 of the synthetic dataset with the checkshot `field`, the synthetic seismic and a 25 Hz
+Ricker wavelet, then asking the chat about the result. The waits for the local model are sped up (5x
+while the agent works, 20x while the chat thinks). The run ends with the correlation at 0.706, below the
+0.80 target, and the interface reports that.
+
+<video src="docs/demo/reflex-well-demo.mp4" controls muted width="100%"></video>
+
+If the player does not load, [open the video](docs/demo/reflex-well-demo.mp4).
+
 ## What it does
 
 Given a well (LAS 2.0, with DT and RHOB), a checkshot, a wavelet and a 3D post-stack seismic volume
